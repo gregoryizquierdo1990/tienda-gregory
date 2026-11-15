@@ -4125,7 +4125,7 @@ async function buyDlg(id){
       ? sb.from('payment_methods').select('*').eq('activo', true).or(`franchise_id.eq.${S.franchise.id},franchise_id.is.null`).order('orden')
       : sb.from('payment_methods').select('*').eq('activo', true).is('franchise_id', null).order('orden');
 
-    const [{data: rawPmList}, {data: h}, {data: userCard}] = await Promise.all([
+    const [{data: rawPmList}, {data: h}, {data: userCard}, {data: myDebts}] = await Promise.all([
       Promise.resolve(pmQuery).catch(() => ({ data: null })),
       Promise.resolve(sb.from('zeny_ledger').select('monto').eq('tipo', 'compra').eq('estado', 'pendiente').eq('customer_id', S.user.id)).catch(() => ({ data: [] })),
       (async () => {
@@ -4135,6 +4135,12 @@ async function buyDlg(id){
           if (r1?.data) return r1;
           return await sb.from('zeny_cards').select('*').eq('customer_id', S.user.id).maybeSingle();
         } catch(e) { return { data: null }; }
+      })(),
+      (async () => {
+        try {
+          if (!S.me?.es_revendedor || !S.user?.id) return { data: [] };
+          return await sb.from('installments').select('monto_usd').or(`reseller_id.eq.${S.user.id},customer_id.eq.${S.user.id}`).neq('estado', 'pagada');
+        } catch(e) { return { data: [] }; }
       })()
     ]);
     const pmList = (rawPmList && rawPmList.length > 0) ? rawPmList : DEFAULT_PAYMENT_METHODS;
@@ -4220,6 +4226,14 @@ async function buyDlg(id){
     }
   }
 
+  // Línea de Crédito para Revendedores Autorizados
+  const isResellerWithCredit = isReseller && !isCentralOnly && S.me?.credito_activo === true && Number(S.me?.limite_credito || 0) > 0;
+  const usedResellerCredit = (myDebts || []).reduce((acc, cur) => acc + Number(cur.monto_usd || 0), 0);
+  const creditLimit = Number(S.me?.limite_credito || 0);
+  const availCredit = Math.max(0, creditLimit - usedResellerCredit);
+  const canBuyOnCredit = isResellerWithCredit && availCredit >= totalOriginal;
+  let clientFinalName = '';
+
   // Parametros de cuotas (definidos para compatibilidad de calculo de fallback)
   const pBnpl = p.bnpl_config || null;
   const cuotasCfg = S.settings?.cuotas_config || { inicial_porcentaje: 50, total_cuotas: 2, dias_frecuencia: 15, monto_minimo: 5.00 };
@@ -4268,6 +4282,79 @@ async function buyDlg(id){
       });
     }
     return list;
+  };
+
+  const doCreditPurchase = async (btn) => {
+    syncRecharge();
+    if(isRechargeService && !validateRecharge()) return;
+    if(S.me?.es_demo){
+      checkoutDlg.close();
+      openDemoNoticeModal('compra');
+      return;
+    }
+    if(!canBuyOnCredit){
+      return toast(`Cupo de crédito insuficiente. Tu disponible es $${availCredit.toFixed(2)} USD y el servicio cuesta $${totalOriginal.toFixed(2)} USD.`);
+    }
+
+    if(btn){
+      btn.disabled = true;
+      btn.textContent = '⏳ Procesando compra a crédito...';
+    }
+
+    try {
+      const cliName = $('#coCreditClientName')?.value?.trim() || $('#coCreditClientNameStep2')?.value?.trim() || clientFinalName || null;
+      const { data: resData, error: rpcErr } = await sb.rpc('comprar_producto_credito_revendedor', {
+        p_product: id,
+        p_datos_recarga: getOrderDatosRecarga(),
+        p_cliente_final: cliName
+      });
+
+      if(rpcErr){
+        if(btn){
+          btn.disabled = false;
+          btn.textContent = '⚡ Confirmar Compra a Crédito';
+        }
+        return toast(rpcErr.message.includes('Agotado') ? 'Este servicio se agotó. Elige otro.' : rpcErr.message);
+      }
+
+      // Notificar evento a Telegram (Bot Julián / Gregory)
+      fetch('/api/notify-event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'compra_credito_revendedor',
+          data: {
+            operacion: 'Nueva Compra Catálogo con Línea de Crédito Revendedor',
+            producto: p?.nombre || 'Suscripción Digital',
+            servicio: p?.nombre || 'Suscripción Digital',
+            cliente: S.user?.user_metadata?.nombre || S.me?.nombre || S.user?.email || 'Revendedor',
+            cliente_final: cliName || 'Revendedor',
+            email: S.user?.email,
+            telefono: S.me?.telefono || (isRechargeService ? rechargeData.telefono : ''),
+            es_revendedor: true,
+            revendedor: S.me?.nombre || S.user?.email,
+            total_usd: totalOriginal,
+            monto_usd: totalOriginal,
+            order_id: resData?.order_id,
+            profile_id: resData?.profile_id,
+            plazo_dias: 7,
+            fecha_limite: resData?.fecha_vencimiento_credito,
+            datos_activacion: isServicio ? (rechargeData.texto_activacion || rechargeData.datos_activacion || rechargeData.correo_activacion || '') : (isGaming ? `ID: ${rechargeData.player_id}` : (isTelecom ? `Tlf: ${rechargeData.telefono}` : ''))
+          }
+        })
+      }).catch(()=>{});
+
+      checkoutDlg.close();
+      await loadPublic();
+      toast('⚡ ¡Servicio activado a crédito! Credenciales listas en tu portal y registradas en tus Cuentas por Pagar (7 días).');
+      portal();
+    } catch(err){
+      if(btn){
+        btn.disabled = false;
+        btn.textContent = '⚡ Confirmar Compra a Crédito';
+      }
+      toast('Error al procesar la compra a crédito: ' + (err.message || err));
+    }
   };
 
   // Parsea datos estructurados: si viene como objeto los usa; si el administrador guardó todo en un solo texto o nombre lo divide en cajones limpios
@@ -4341,6 +4428,24 @@ async function buyDlg(id){
 
     // PASO 1: SELECCIÓN DEL MÉTODO DE PAGO
     if(currentStep === 'method'){
+      const creditMethodHtml = isResellerWithCredit ? `
+        <div class="checkout-method-card ${selectedMethodId === 'credito_revendedor' ? 'active' : ''}" data-pm-choose="credito_revendedor" style="border-color:rgba(255,183,3,.55);background:rgba(255,183,3,.06);margin-bottom:8px">
+          <div class="checkout-method-left">
+            <div class="checkout-method-icon" style="background:rgba(255,183,3,.2);color:#fbbf24;font-size:1.3rem">🤝</div>
+            <div>
+              <div class="checkout-method-name" style="color:#fff">
+                Línea de Crédito Revendedor
+                <span class="pill" style="font-size:.65rem;background:rgba(255,183,3,.25);color:#fbbf24;margin-left:6px;border:1px solid rgba(255,183,3,.5);font-weight:800">$${totalOriginal.toFixed(2)} USD</span>
+              </div>
+              <div class="checkout-method-type" style="color:#fbbf24;font-weight:600">
+                ${canBuyOnCredit ? `Disponible: $${availCredit.toFixed(2)} USD · Plazo 7 días` : `<span style="color:#f87171">Cupo insuficiente ($${availCredit.toFixed(2)} disp.)</span>`}
+              </div>
+            </div>
+          </div>
+          <div class="checkout-method-arrow" style="font-size:1.2rem;font-weight:800;color:#fbbf24">›</div>
+        </div>
+      ` : '';
+
       const methodsHtml = (pmList || []).map(m => {
         const isSel = m.id === selectedMethodId;
         const icon = getPaymentIcon(m.nombre);
@@ -4555,6 +4660,32 @@ async function buyDlg(id){
                   </button>
                 </div>
               ` : ''}
+              ${isResellerWithCredit ? `
+                <div style="margin:12px 0;padding:12px 14px;background:linear-gradient(135deg,rgba(255,183,3,.14),rgba(15,23,42,.95));border:1.5px solid rgba(255,183,3,.5);border-radius:14px;box-shadow:0 4px 18px rgba(255,183,3,.15)">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                    <span style="font-size:.78rem;font-weight:800;color:#fbbf24;letter-spacing:1px;display:flex;align-items:center;gap:6px">
+                      <span>🤝</span> LÍNEA DE CRÉDITO MAYORISTA
+                    </span>
+                    <span class="pill" style="font-size:.68rem;background:rgba(255,183,3,.2);color:#fbbf24;border-color:rgba(255,183,3,.45);font-weight:800">
+                      ${canBuyOnCredit ? `Disponible: $${availCredit.toFixed(2)} USD` : 'Cupo Insuficiente'}
+                    </span>
+                  </div>
+                  <div style="font-size:.82rem;color:#cbd5e1;margin-bottom:10px;line-height:1.4">
+                    ${canBuyOnCredit 
+                      ? `Puedes adquirir este servicio a tu precio revendedor de <b style="color:#fbbf24">$${totalOriginal.toFixed(2)} USD</b> financiado al 100%. Plazo de pago: <b>7 días</b> en tus Cuentas por Pagar.`
+                      : `<span style="color:#f87171">Tu cupo disponible es de <b>$${availCredit.toFixed(2)} USD</b> (Límite: $${creditLimit.toFixed(2)}). Debes saldar cuotas pendientes para liberar saldo.</span>`}
+                  </div>
+                  ${canBuyOnCredit ? `
+                    <div style="margin-bottom:10px">
+                      <label style="display:block;font-size:.72rem;color:#94a3b8;margin-bottom:3px">Nombre del cliente final a quien le asignas este perfil (opcional):</label>
+                      <input id="coCreditClientName" class="checkout-input" style="font-size:.84rem;padding:7px 10px;background:rgba(0,0,0,.35)" placeholder="Ej: Juan Pérez / Mi Cliente" value="${esc(clientFinalName)}">
+                    </div>
+                    <button id="coPayCreditDirectBtn" type="button" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#03121c;font-weight:900;padding:11px;border-radius:10px;border:none;cursor:pointer;box-shadow:0 4px 14px rgba(245,158,11,.4);font-size:.86rem;display:flex;align-items:center;justify-content:center;gap:6px">
+                      ⚡ Activar con mi Línea de Crédito ($${totalOriginal.toFixed(2)} USD)
+                    </button>
+                  ` : ''}
+                </div>
+              ` : ''}
               <div class="checkout-summary-total">
                 <div>
                   <span style="font-size:.76rem;color:var(--mut);display:block">
@@ -4577,7 +4708,7 @@ async function buyDlg(id){
                 <span style="font-size:.75rem;color:var(--mut);font-weight:500">Selecciona tu método</span>
               </div>
               <div class="checkout-methods-grid">
-                ${methodsHtml || '<p class="mut">No hay métodos activos en este momento.</p>'}
+                ${creditMethodHtml}${methodsHtml || '<p class="mut">No hay métodos activos en este momento.</p>'}
               </div>
             ` : `
               <div style="background:linear-gradient(135deg,rgba(15,23,42,.95),rgba(30,41,59,.9));border:1.5px solid rgba(56,189,248,.35);border-radius:14px;padding:14px;margin-bottom:12px">
@@ -4926,6 +5057,121 @@ async function buyDlg(id){
           toast(payPlan === 'cuotas' ? 'Inicial procesada con Tarjeta Zeny. Cuota 2 agendada.' : '⚡ ¡Servicio activado al instante con tu Tarjeta Zeny! Credenciales listas en tu portal.');
           portal();
         };
+      }
+
+      const payCreditDirectBtn = $('#coPayCreditDirectBtn');
+      if(payCreditDirectBtn){
+        payCreditDirectBtn.onclick = () => doCreditPurchase(payCreditDirectBtn);
+      }
+      const inpCreditCli = $('#coCreditClientName');
+      if(inpCreditCli){
+        inpCreditCli.oninput = (e) => { clientFinalName = e.target.value.trim(); };
+      }
+      return;
+    }
+
+    // PASO 2: COMPRA A CRÉDITO REVENDEDOR
+    if(selectedMethodId === 'credito_revendedor'){
+      const d7Cred = new Date(dateNow.getTime() + 7 * 86400000).toISOString().slice(0, 10);
+      checkoutDlg.innerHTML = `
+        <div class="checkout-card">
+          <div class="checkout-top-bar">
+            <button class="checkout-back-btn" id="coBackBtn" type="button" title="Volver a métodos">‹</button>
+            <div class="checkout-progress-bar"><div class="checkout-progress-fill" style="width:100%;background:linear-gradient(90deg,#f59e0b,#fbbf24)"></div></div>
+            <button class="checkout-close-btn" id="coCloseBtn" type="button">✕</button>
+          </div>
+
+          <div class="checkout-body">
+            <div style="background:linear-gradient(135deg,rgba(255,183,3,.14),rgba(15,23,42,.95));border:1.5px solid #fbbf24;border-radius:14px;padding:16px;margin-bottom:14px">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+                <span style="font-size:1.8rem">🤝</span>
+                <div>
+                  <h4 style="margin:0;color:#fbbf24;font-size:1.05rem;font-weight:900">Compra con Línea de Crédito Mayorista</h4>
+                  <div style="font-size:.76rem;color:#cbd5e1">Plazo de pago: 7 días de financiamiento</div>
+                </div>
+              </div>
+              <p style="margin:0;font-size:.82rem;color:#fde68a;line-height:1.4">
+                El perfil o suscripción se activará y entregará de inmediato en tu portal. El monto mayorista de <b>$${totalOriginal.toFixed(2)} USD</b> se agendará en tu sección <b>Mis Cuentas por Pagar</b> con vencimiento el <b>${d7Cred}</b>.
+              </p>
+            </div>
+
+            <!-- Resumen de recarga si aplica -->
+            ${isRechargeService ? `
+              <div style="margin-bottom:12px;padding:10px 12px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.3);border-radius:12px;display:flex;align-items:center;justify-content:space-between">
+                <div style="font-size:.78rem">
+                  <span style="color:#38bdf8;font-weight:700">${isGaming ? '🎮 Recarga:' : '📱 Recarga:'}</span>
+                  <b style="color:#fff;margin-left:4px">${isGaming ? esc(rechargeData.player_id) : (esc(rechargeData.operadora) + ' ' + esc(rechargeData.telefono))}</b>
+                </div>
+                <button type="button" class="g" id="btnEditRecharge" style="font-size:.7rem;padding:3px 8px">Modificar</button>
+              </div>
+            ` : ''}
+
+            <!-- Resumen de servicio Bajo Pedido si aplica -->
+            ${isServicio ? `
+              <div style="margin-bottom:12px;padding:10px 12px;background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.35);border-radius:12px;display:flex;align-items:center;justify-content:space-between">
+                <div style="font-size:.78rem">
+                  <span style="color:#c084fc;font-weight:700">📦 Membresía Bajo Pedido:</span>
+                  <b style="color:#fff;margin-left:4px">${esc(rechargeData.texto_activacion || rechargeData.datos_activacion || rechargeData.correo_activacion || 'A coordinar')}</b>
+                </div>
+                <button type="button" class="g" id="btnEditRecharge" style="font-size:.7rem;padding:3px 8px">Modificar</button>
+              </div>
+            ` : ''}
+
+            <!-- Resumen de Combo si aplica -->
+            ${isCombo ? `
+              <div style="margin-bottom:12px;padding:10px 12px;background:rgba(244,63,94,0.12);border:1px solid rgba(244,63,94,0.35);border-radius:12px;display:flex;align-items:center;justify-content:space-between">
+                <div style="font-size:.78rem">
+                  <span style="color:#fb7185;font-weight:700">🔥 Combo Dúo:</span>
+                  <b style="color:#fff;margin-left:4px">${esc(rechargeData.texto_activacion || rechargeData.datos_activacion || rechargeData.correo_activacion || 'Entrega coordinada')}</b>
+                </div>
+                <button type="button" class="g" id="btnEditRecharge" style="font-size:.7rem;padding:3px 8px">Modificar</button>
+              </div>
+            ` : ''}
+
+            <!-- Monto compacto superior -->
+            <div class="checkout-summary-box" style="margin-bottom:14px;padding:12px 14px">
+              <div class="checkout-summary-row">
+                <span>Producto</span>
+                <b>${esc(p.nombre)}</b>
+              </div>
+              <div class="checkout-summary-row">
+                <span>Total a Financiar (Revendedor)</span>
+                <b style="color:#fbbf24;font-size:1.15rem">$${totalOriginal.toFixed(2)} USD</b>
+              </div>
+              <div class="checkout-summary-row">
+                <span>Tu Cupo Disponible</span>
+                <span style="color:#00f5a0;font-weight:700">$${availCredit.toFixed(2)} USD (Límite: $${creditLimit.toFixed(2)})</span>
+              </div>
+              <div class="checkout-summary-row">
+                <span>Plazo de Pago</span>
+                <span style="color:#38bdf8;font-weight:700">7 días (Vence: ${d7Cred})</span>
+              </div>
+            </div>
+
+            <!-- Cliente asignado opcional -->
+            <div class="checkout-input-group" style="margin-top:14px">
+              <label for="coCreditClientNameStep2">Nombre del cliente final a quien le asignas este perfil (opcional):</label>
+              <input id="coCreditClientNameStep2" class="checkout-input" placeholder="Ej: Juan Pérez / Mi Cliente" value="${esc(clientFinalName)}">
+            </div>
+
+            <button id="coSubmitCreditBtn" class="checkout-submit-btn" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#03121c;font-weight:900;margin-top:14px" type="button">
+              🚀 Confirmar y Activar con mi Crédito Mayorista ($${totalOriginal.toFixed(2)} USD)
+            </button>
+            <p class="mut" style="text-align:center;font-size:.72rem;margin:10px 0 0">
+              🛡 Podrás saldar esta cuota en cualquier momento antes de los 7 días desde tu portal con Saldo Zeny o Transferencia.
+            </p>
+          </div>
+        </div>
+      `;
+
+      $('#coBackBtn').onclick = () => { currentStep = 'method'; renderCheckout(); };
+      $('#coCloseBtn').onclick = () => checkoutDlg.close();
+      const inpCli2 = $('#coCreditClientNameStep2');
+      if (inpCli2) inpCli2.oninput = (e) => { clientFinalName = e.target.value.trim(); };
+
+      const subCredBtn = $('#coSubmitCreditBtn');
+      if (subCredBtn) {
+        subCredBtn.onclick = () => doCreditPurchase(subCredBtn);
       }
       return;
     }
