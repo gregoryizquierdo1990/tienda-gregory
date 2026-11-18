@@ -1,18 +1,18 @@
-// Endpoint para conciliación y liberación automática de pedidos por Pago Móvil BDV
-// ==============================================================================
+// Endpoint para conciliación y liberación automática de pedidos por Pago Móvil (BDV + BNC + Genérico)
+// ==============================================================================================
 // SEPARACIÓN ESTRICTA DE BOTS DE TELEGRAM:
 // 1. Bot Diego (Canal Oficial para Clientes y Revendedores):
 //    - Único bot que habla con clientes y revendedores, y les entrega credenciales.
 // 2. Bot Julián (@Julian4asistente_bot - Privado de Gregory):
 //    - Meramente administrativo, exclusivo para Gregory.
-//    - Recibe las notificaciones BDV desde MacroDroid y le reporta solo a Gregory.
-// ==============================================================================
+//    - Recibe las notificaciones de Pago Móvil desde MacroDroid y le reporta solo a Gregory.
+// ==============================================================================================
 import { U, K, sbRest, getSecret } from './_lib.js';
 
 const MILOS_BOT_TOKEN = '9018604803:AAGrRViH6W6Ct2FTP65RqbUga6u0uFZ6gDg';
 const GREGORY_CHAT_ID = '1252102820';
 
-// Bot Milos: Notifica a Gregory en su chat personal
+// Bot Julián: Notifica a Gregory en su chat personal
 async function notifyGregoryTelegram(text) {
   try {
     const token = await getSecret('telegram_bdv_bot_token') || MILOS_BOT_TOKEN;
@@ -30,7 +30,7 @@ async function notifyGregoryTelegram(text) {
   }
 }
 
-// Bot Milos: Entrega credenciales y avisos a clientes y revendedores
+// Bot Diego: Entrega credenciales y avisos oficiales a clientes y revendedores
 async function notifyCustomerTelegram(chatId, text) {
   if (!chatId) return;
   try {
@@ -45,11 +45,152 @@ async function notifyCustomerTelegram(chatId, text) {
       })
     });
   } catch (err) {
-    console.error('Error enviando credenciales a cliente por Bot Milos:', err);
+    console.error('Error enviando credenciales a cliente por Bot Diego:', err);
   }
 }
 
-// Analizador inteligente de texto de notificación bancaria DUAL (BDV + BNC)
+// Emite el comprobante estructurado a Gregory y las credenciales al cliente
+async function sendDeliveryReceipt(result, monto, banco, cleanRef, cleanTel, fechaHoraBanco) {
+  try {
+    const nowStr = new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' });
+    const orderShort = result.order_id ? String(result.order_id).slice(0, 8) : 'OK';
+    const cliNom = result.cliente || 'Cliente';
+    const cliTel = result.telefono || cleanTel || '';
+    const cliRol = result.cliente_rol || (result.es_revendedor ? 'Revendedor Oficial' : 'Cliente Directo');
+    const prodNom = result.producto || 'Suscripción Digital';
+    const usdVal = Number(result.total_usd || 0).toFixed(2);
+    const bsVal = Number(monto || result.monto_bs || 0).toFixed(2);
+    const cEmail = result.correo_cuenta || '';
+    const cPass = result.clave_cuenta || '';
+    const cProf = result.nombre_perfil || '';
+    const cPin = result.pin_perfil || '';
+    const bancoNombre = banco === 'BNC' ? 'Banco Nacional de Crédito (0191)' : (banco === 'BANESCO' ? 'Banesco (0134)' : (banco === 'MERCANTIL' ? 'Mercantil (0105)' : (banco === 'BANCAMIGA' ? 'Bancamiga (0172)' : 'Banco de Venezuela (0102)')));
+    const fhBanco = fechaHoraBanco || nowStr;
+
+    const confirmText = `¡Hola ${cliNom}! 🎉 Confirmamos tu pago de ${prodNom} (${banco} Ref: ${cleanRef}).\n` +
+      `Tus credenciales ya están activas:\n` +
+      (cEmail ? `📧 Correo: ${cEmail}\n` : '') +
+      (cPass ? `🔑 Clave: ${cPass}\n` : '') +
+      (cProf ? `👤 Perfil: ${cProf}\n` : '') +
+      (cPin ? `🔒 PIN: ${cPin}\n` : '') +
+      `¡Que disfrutes tu servicio! ⭐`;
+
+    const msg = `🧾 <b>COMPROBANTE DE CONCILIACIÓN AUTOMÁTICA</b>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `🆔 <b>Nro. de Orden:</b> <code>#${orderShort}</code>\n` +
+      `🏦 <b>Banco Involucrado:</b> <b>${bancoNombre}</b>\n` +
+      `🔢 <b>Nro. de Referencia:</b> <code>${cleanRef}</code>\n` +
+      `💵 <b>Monto Recibido:</b> <b>Bs. ${bsVal}</b> (<b>$${usdVal} USD</b>)\n` +
+      `⏰ <b>Fecha y Hora (Banco):</b> ${fhBanco}\n` +
+      `🛒 <b>Producto / Servicio:</b> <b>${prodNom}</b>\n` +
+      `👤 <b>Usuario Involucrado:</b> <b>${cliNom}</b> [<b>${cliRol}</b>]\n` +
+      `📱 <b>Teléfono de Origen:</b> <code>${cleanTel || (cliTel ? String(cliTel).replace(/\D/g, '') : 'No detectado')}</code>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `🔑 <b>Credenciales Entregadas:</b>\n` +
+      (cEmail ? `📧 <b>Correo:</b> <code>${cEmail}</code>\n` : '') +
+      (cPass ? `🔑 <b>Clave:</b> <code>${cPass}</code>\n` : '') +
+      (cProf ? `👤 <b>Perfil:</b> <code>${cProf}</code>\n` : '') +
+      (cPin ? `🔒 <b>PIN:</b> <code>${cPin}</code>\n` : '') +
+      `\n📝 <b>Mensaje listo para copiar:</b>\n` +
+      `<code>${confirmText}</code>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `⚡ <i>Pago validado por coincidencia (margen 24h) y liberado de forma automática en la tienda.</i>`;
+
+    // Si el cliente tiene vinculado su Telegram, entregarle sus credenciales de inmediato por Bot Diego
+    if (result.telegram_chat_id) {
+      const clientMsg = `🎉 <b>¡PAGO VERIFICADO CON ÉXITO (${banco})!</b>\n\n` +
+        `Tu compra de <b>${prodNom}</b> ha sido validada y entregada al instante.\n\n` +
+        `📱 <b>Datos de acceso activados:</b>\n` +
+        (cEmail ? `📧 <b>Correo:</b> <code>${cEmail}</code>\n` : '') +
+        (cPass ? `🔑 <b>Clave:</b> <code>${cPass}</code>\n` : '') +
+        (cProf ? `👤 <b>Perfil:</b> <code>${cProf}</code>\n` : '') +
+        (cPin ? `🔒 <b>PIN:</b> <code>${cPin}</code>\n` : '') +
+        `\n✅ Tus credenciales también quedan respaldadas en <b>Mi Portal</b> en nuestra tienda web.\n\n¡Gracias por preferirnos!`;
+
+      await notifyCustomerTelegram(result.telegram_chat_id, clientMsg);
+    }
+
+    await notifyGregoryTelegram(msg);
+  } catch (err) {
+    console.error('Error generando comprobante de conciliación:', err);
+  }
+}
+
+// Detecta si una cadena es una variable literal sin expandir de MacroDroid o similar
+function isMacroTag(val) {
+  if (!val || typeof val !== 'string') return true;
+  const s = val.trim();
+  if (!s) return true;
+  if (/^\[(not|sms)_[a-z0-9_]+\]$/i.test(s)) return true; // e.g. [not_text], [sms_body], [not_title], [not_big_text]
+  if (/^\{(notification|sms_body|sms_number|not_text|title|not_title)\}$/i.test(s)) return true;
+  return false;
+}
+
+// Extrae el mejor texto disponible ignorando etiquetas vacías de automatización
+function extractBestText(body = {}, query = {}) {
+  const merged = { ...query, ...body };
+  const candidates = [
+    merged.sms_body,
+    merged.sms,
+    merged.sms_message,
+    merged.sms_text,
+    merged.sms_content,
+    merged.not_big_text,
+    merged.not_text,
+    merged.notificacion,
+    merged.notification,
+    merged.texto,
+    merged.text,
+    merged.mensaje,
+    merged.message,
+    merged.cuerpo,
+    merged.raw
+  ];
+
+  let best = null;
+  let hadTags = false;
+
+  for (const c of candidates) {
+    if (c != null && typeof c === 'string' && c.trim()) {
+      if (isMacroTag(c)) {
+        hadTags = true;
+      } else if (!best) {
+        best = c.trim();
+      }
+    }
+  }
+
+  // Si no se encontró en cuerpo pero hay título con datos bancarios
+  if (!best && merged.not_title && !isMacroTag(merged.not_title)) {
+    best = String(merged.not_title).trim();
+  } else if (best && merged.not_title && !isMacroTag(merged.not_title)) {
+    const t = String(merged.not_title).trim();
+    if (!best.toLowerCase().includes(t.toLowerCase())) {
+      best = `${t}: ${best}`;
+    }
+  }
+
+  return { text: best, hadTags };
+}
+
+// Conversor numérico universal para montos bancarios en Venezuela
+function parseAmount(str) {
+  if (!str) return null;
+  let s = str.trim().replace(/\s/g, '');
+  if (s.includes('.') && s.includes(',')) {
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else {
+      s = s.replace(/,/g, '');
+    }
+  } else if (s.includes(',')) {
+    s = s.replace(',', '.');
+  }
+  const v = parseFloat(s);
+  return !isNaN(v) && v > 0 ? Math.round(v * 100) / 100 : null;
+}
+
+// Analizador inteligente de texto de notificación bancaria DUAL (BDV + BNC + Genérico)
 function parseBankNotificationText(raw) {
   if (!raw || typeof raw !== 'string') return null;
   const clean = raw.replace(/\r?\n/g, ' ').trim();
@@ -58,27 +199,28 @@ function parseBankNotificationText(raw) {
   // CASO 1: BANCO DE VENEZUELA (BDV)
   // Ejemplo: "Recibiste un PagomovilBDV por Bs. 10,00 del 0424-2809333 Ref: 063082497655 en fecha 04-11-26 hora: 10:17."
   // ==========================================
-  if (/Recibiste un PagomovilBDV|PagomovilBDV recibido/i.test(clean)) {
-    const matchMonto = clean.match(/por\s+Bs\.?\s*([\d.]+,\d{2})/i) ||
-                       clean.match(/(?:bs\.?s?|bol[ií]vares|monto)\.?\s*[:$]?\s*([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2}))/i);
-    const matchRef = clean.match(/Ref:\s*(\d+)/i) || clean.match(/\b(\d{6,14})\b/);
-    const matchTel = clean.match(/del\s+(04\d{2}-?\d{7})/i) || clean.match(/\b(04\d{9})\b/);
+  if (/Recibiste un PagomovilBDV|PagomovilBDV|Pago\s*m[oó]vil\s*BDV|BDV.*Pago\s*m[oó]vil|Banco\s*de\s*Venezuela|BDVApp/i.test(clean)) {
+    const matchMonto = clean.match(/(?:por|monto|de)\s+Bs\.?\s*([\d.,]+)/i) ||
+                       clean.match(/Bs\.?\s*([\d.]+,\d{2})/i) ||
+                       clean.match(/Bs\.?\s*([\d.]+)/i) ||
+                       clean.match(/(?:bs\.?s?|bol[ií]vares)\.?\s*[:$]?\s*([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2}))/i);
+    const matchRef = clean.match(/Ref:?\s*(\d+)/i) ||
+                     clean.match(/(?:ref|referencia|operaci[oó]n)\.?\s*[:#-]?\s*(\d{4,14})\b/i) ||
+                     clean.match(/\b(\d{6,14})\b/);
+    const matchTel = clean.match(/(?:del|de|telf|telefono)\s*(04\d{2}[-.\s]?\d{7})/i) ||
+                     clean.match(/\b(04\d{9})\b/);
     const matchFecha = clean.match(/fecha\s+(\d{2}[-/]\d{2}[-/]\d{2,4})/i);
-    const matchHora = clean.match(/hora:\s*(\d{2}:\d{2})/i);
+    const matchHora = clean.match(/hora:?\s*(\d{2}:\d{2})/i);
 
-    if (matchMonto && matchRef) {
-      let rawVal = matchMonto[1].replace(/\s/g, '');
-      if (rawVal.includes('.') && rawVal.includes(',')) rawVal = rawVal.replace(/\./g, '').replace(',', '.');
-      else if (rawVal.includes(',')) rawVal = rawVal.replace(',', '.');
+    const monto = matchMonto ? parseAmount(matchMonto[1]) : null;
+    const ref = matchRef ? matchRef[1].trim() : null;
+    const telefono = matchTel ? matchTel[1].replace(/[^0-9]/g, '') : null;
 
-      const val = parseFloat(rawVal);
-      const ref = matchRef[1].trim();
-      const telefono = matchTel ? matchTel[1].replace(/[^0-9]/g, '') : null;
-
+    if (monto && ref) {
       return {
         banco: 'BDV',
         ref,
-        monto: !isNaN(val) && val > 0 ? Math.round(val * 100) / 100 : null,
+        monto,
         telefono,
         fechaBanco: matchFecha ? matchFecha[1] : null,
         horaBanco: matchHora ? matchHora[1] : null,
@@ -92,26 +234,25 @@ function parseBankNotificationText(raw) {
   // CASO 2: BANCO NACIONAL DE CRÉDITO (BNC)
   // Ejemplo: "BNC Pago Movil Recibido Bs.1000,00 Telf.0424***9333 Dia:04/11/26-10:26 Ref:906956804 Llamar al..."
   // ==========================================
-  if (/BNC Pago Movil Recibido|PAGO MOVIL RECIBIDO/i.test(clean)) {
-    const matchMonto = clean.match(/Recibido\s+Bs\.?\s*([\d.]+,\d{2})/i) ||
-                       clean.match(/Bs\.?\s*([\d.]+,\d{2})/i);
-    const matchRef = clean.match(/Ref:\s*(\d+)/i) || clean.match(/\b(\d{6,14})\b/);
-    const matchTel = clean.match(/Telf\.?\s*(04\d{2}\*{3}\d{4})/i) || clean.match(/\b(04\d{2}\*{3}\d{4})\b/);
+  if (/BNC\s*Pago\s*M[oó]vil|BNC.*PAGO\s*MOVIL|Banco\s*Nacional\s*de\s*Cr[eé]dito/i.test(clean)) {
+    const matchMonto = clean.match(/Recibido\s+Bs\.?\s*([\d.,]+)/i) ||
+                       clean.match(/Bs\.?\s*([\d.]+,\d{2})/i) ||
+                       clean.match(/Bs\.?\s*([\d.]+)/i);
+    const matchRef = clean.match(/Ref:?\s*(\d+)/i) ||
+                     clean.match(/\b(\d{6,14})\b/);
+    const matchTel = clean.match(/Telf\.?\s*(04\d{2}[*\d]{7,9})/i) ||
+                     clean.match(/\b(04\d{2}[*\d]{7,9})\b/);
     const matchFechaHora = clean.match(/Dia:\s*(\d{2}\/\d{2}\/\d{2})-(\d{2}:\d{2})/i);
 
-    if (matchMonto && matchRef) {
-      let rawVal = matchMonto[1].replace(/\s/g, '');
-      if (rawVal.includes('.') && rawVal.includes(',')) rawVal = rawVal.replace(/\./g, '').replace(',', '.');
-      else if (rawVal.includes(',')) rawVal = rawVal.replace(',', '.');
+    const monto = matchMonto ? parseAmount(matchMonto[1]) : null;
+    const ref = matchRef ? matchRef[1].trim() : null;
+    const telefono = matchTel ? matchTel[1] : null;
 
-      const val = parseFloat(rawVal);
-      const ref = matchRef[1].trim();
-      const telefono = matchTel ? matchTel[1] : null;
-
+    if (monto && ref) {
       return {
         banco: 'BNC',
         ref,
-        monto: !isNaN(val) && val > 0 ? Math.round(val * 100) / 100 : null,
+        monto,
         telefono,
         fechaBanco: matchFechaHora ? matchFechaHora[1].replace(/\//g, '-') : null,
         horaBanco: matchFechaHora ? matchFechaHora[2] : null,
@@ -122,33 +263,32 @@ function parseBankNotificationText(raw) {
   }
 
   // ==========================================
-  // CASO 3: GENÉRICO / FALLBACK
+  // CASO 3: OTROS BANCOS / GENÉRICO
   // ==========================================
-  let monto = null;
-  const matchMontoGen = clean.match(/(?:bs\.?s?|bol[ií]vares|monto)\.?\s*[:$]?\s*([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2}))/i) ||
-                        clean.match(/([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2}))\s*(?:bs\.?s?|bol[ií]vares)/i);
-  if (matchMontoGen) {
-    let rawVal = matchMontoGen[1].replace(/\s/g, '');
-    if (rawVal.includes('.') && rawVal.includes(',')) rawVal = rawVal.replace(/\./g, '').replace(',', '.');
-    else if (rawVal.includes(',')) rawVal = rawVal.replace(',', '.');
-    const val = parseFloat(rawVal);
-    if (!isNaN(val) && val > 0) monto = Math.round(val * 100) / 100;
-  }
+  let detectBanco = 'PAGO_MOVIL';
+  if (/banesco/i.test(clean)) detectBanco = 'BANESCO';
+  else if (/mercantil/i.test(clean)) detectBanco = 'MERCANTIL';
+  else if (/bancamiga/i.test(clean)) detectBanco = 'BANCAMIGA';
+  else if (/provincial|bbva/i.test(clean)) detectBanco = 'PROVINCIAL';
 
-  let ref = null;
-  const matchRefGen = clean.match(/Ref:\s*(\d+)/i) ||
+  const matchMontoGen = clean.match(/(?:bs\.?s?|bol[ií]vares|monto)\.?\s*[:$]?\s*([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2}))/i) ||
+                        clean.match(/([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2}))\s*(?:bs\.?s?|bol[ií]vares)/i) ||
+                        clean.match(/Bs\.?\s*([\d.,]+)/i);
+  const matchRefGen = clean.match(/Ref:?\s*(\d+)/i) ||
                       clean.match(/(?:ref|referencia|operaci[oó]n|op|nro)\.?\s*[:#-]?\s*(\d{4,14})\b/i) ||
                       clean.match(/\b(\d{6,14})\b/);
-  if (matchRefGen) ref = matchRefGen[1].trim();
+
+  const monto = matchMontoGen ? parseAmount(matchMontoGen[1]) : null;
+  const ref = matchRefGen ? matchRefGen[1].trim() : null;
 
   return {
-    banco: 'PAGO_MOVIL',
+    banco: detectBanco,
     ref,
     monto,
     telefono: null,
     fechaBanco: null,
     horaBanco: null,
-    esPagoMovil: false,
+    esPagoMovil: !!(ref && monto),
     raw: clean
   };
 }
@@ -163,7 +303,7 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     return res.status(200).json({
       status: 'active',
-      service: 'Pago Móvil Auto-Conciliación (BDV + BNC)',
+      service: 'Pago Móvil Auto-Conciliación (BDV + BNC + Genérico)',
       timestamp: new Date().toISOString()
     });
   }
@@ -175,7 +315,20 @@ export default async function handler(req, res) {
   try {
     const body = req.body || {};
 
-    // 1. Validación de Token Secreto (si la petición no viene del bot de Telegram)
+    // 0. ACCIÓN ESPECIAL: Notificar coincidencia liberada desde el buffer en la tienda
+    if (body.action === 'notify_buffer_match' && body.data) {
+      await sendDeliveryReceipt(
+        body.data,
+        body.data.monto_bs,
+        body.data.banco || 'BDV',
+        body.data.referencia,
+        body.data.telefono,
+        null
+      );
+      return res.status(200).json({ ok: true, message: 'Comprobante de conciliación despachado con éxito.' });
+    }
+
+    // 1. Validación de Token Secreto (si la petición no viene del webhook oficial de Telegram)
     const expectedSecret = await getSecret('bdv_webhook_secret');
     const incomingToken = body.secret_token || body.token || (req.headers.authorization || '').replace('Bearer ', '').trim() || req.query?.secret_token;
     const isTelegramWebhook = !!(body.update_id || body.message);
@@ -188,24 +341,42 @@ export default async function handler(req, res) {
 
     let ref = body.referenciaBanco || body.referencia || body.ref || null;
     let rawMonto = body.montoBanco != null ? body.montoBanco : body.monto;
-    let monto = rawMonto ? (typeof rawMonto === 'string' ? parseFloat(rawMonto.replace(',', '.')) : parseFloat(rawMonto)) : null;
+    let monto = rawMonto ? parseAmount(String(rawMonto)) : null;
     let telefono = body.telefono || body.telefonoOrigen || null;
     let banco = body.banco || null;
-    let rawText = body.notificacion || body.raw || body.texto || body.message?.text || null;
     let parsedInfo = null;
 
-    // Caso 1: Actualización recibida desde Telegram Webhook (@Julian4asistente_bot)
+    // 2. Extracción robusta de texto ignorando etiquetas literales [not_text] o [sms_body]
+    let { text: rawText, hadTags } = extractBestText(body, req.query);
+
+    // Caso A: Mensaje recibido desde Telegram Webhook (@Julian4asistente_bot)
     if (body.message && body.message.text) {
-      parsedInfo = parseBankNotificationText(body.message.text);
-      if (parsedInfo) {
-        if (parsedInfo.ref) ref = parsedInfo.ref;
-        if (parsedInfo.monto) monto = parsedInfo.monto;
-        if (parsedInfo.telefono) telefono = parsedInfo.telefono;
-        if (parsedInfo.banco) banco = parsedInfo.banco;
-        rawText = parsedInfo.raw;
-      }
-    } else if (rawText && (!ref || !monto)) {
-      // Caso 2: Se envió el texto de la notificación en "notificacion" o "raw" desde MacroDroid
+      rawText = body.message.text;
+    }
+
+    // Si no se encontró texto real pero sí etiquetas no expandidas como [not_text]
+    if (!rawText && hadTags) {
+      const warningHelp = `⚠️ <b>Atención Gregory: Tu teléfono envió la etiqueta vacía <code>[not_text]</code></b>\n\n` +
+        `MacroDroid se disparó pero <b>no transmitió el contenido real</b> del mensaje o notificación.\n\n` +
+        `🔍 <b>¿Por qué ocurre esto?</b>\n` +
+        `1. <b>Si el pago llega por SMS (2661 BDV o BNC):</b> En MacroDroid debes usar <code>[sms_body]</code> (Cuerpo del SMS), ya que <code>[not_text]</code> solo sirve para notificaciones de aplicaciones.\n` +
+        `2. <b>Si llega por notificación de la App BDV/BNC:</b> En Android ve a: <i>Ajustes ➔ Aplicaciones ➔ Acceso especial ➔ Acceso a notificaciones</i> y activa <b>MacroDroid</b>.\n` +
+        `3. <b>Si pulsaste "Probar acción" en MacroDroid:</b> El botón de prueba manual no contiene texto real. Debe recibirse un SMS o notificación real del banco.\n\n` +
+        `💡 <b>Configuración Universal recomendada en MacroDroid (Cuerpo JSON):</b>\n` +
+        `<code>{"sms_body": "[sms_body]", "not_text": "[not_text]", "not_big_text": "[not_big_text]"}</code>\n\n` +
+        `<i>(Con este JSON el sistema funcionará automáticamente tanto por SMS como por notificación de la App).</i>`;
+
+      await notifyGregoryTelegram(warningHelp);
+
+      return res.status(200).json({
+        ok: false,
+        error: 'Etiqueta de automatización sin expandir [not_text]',
+        solucion: 'Usar [sms_body] para SMS o activar Acceso a Notificaciones en Android para Apps'
+      });
+    }
+
+    // Analizar el texto bancario si no se enviaron ref o monto estructurados
+    if (rawText && (!ref || !monto)) {
       parsedInfo = parseBankNotificationText(rawText);
       if (parsedInfo) {
         if (!ref && parsedInfo.ref) ref = parsedInfo.ref;
@@ -217,7 +388,7 @@ export default async function handler(req, res) {
 
     if (!banco) banco = 'BDV';
 
-    // MODO CAPTURA: Envía el texto crudo de la notificación al Telegram personal de Gregory para auditoría
+    // MODO CAPTURA: Envía el texto real capturado al Telegram personal de Gregory para auditoría
     if (rawText && !body.message) {
       await notifyGregoryTelegram(`📲 <b>Notificación ${banco} recibida desde teléfono:</b>\n<code>${rawText}</code>`);
     }
@@ -225,7 +396,7 @@ export default async function handler(req, res) {
     if (!ref || !monto || isNaN(monto) || monto <= 0) {
       return res.status(200).json({
         ok: true,
-        aviso: 'Notificación guardada en log, pero no contiene referencia o monto de Pago Móvil válido.',
+        aviso: 'Notificación registrada, pero no contiene referencia o monto de Pago Móvil válido.',
         parsed: { banco, ref, monto, telefono, rawText }
       });
     }
@@ -234,7 +405,7 @@ export default async function handler(req, res) {
     const cleanRef = String(ref).replace(/[^0-9]/g, '');
     const cleanTel = telefono ? String(telefono).replace(/[^0-9*]/g, '') : null;
 
-    // Llamar a la función RPC de Supabase para hacer match o buffer
+    // 3. Llamar a la función RPC de Supabase para hacer match o buffer
     const result = await sbRest('rpc/conciliar_pedido_bdv', {
       method: 'POST',
       body: JSON.stringify({
@@ -248,66 +419,11 @@ export default async function handler(req, res) {
 
     if (result?.matched) {
       // MATCH Y LIBERACIÓN INMEDIATA
-      const nowStr = new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' });
-      const orderShort = result.order_id ? String(result.order_id).slice(0, 8) : 'OK';
-      const cliNom = result.cliente || 'Cliente';
-      const cliTel = result.telefono || cleanTel || '';
-      const cliRol = result.cliente_rol || (result.es_revendedor ? 'Revendedor Oficial' : 'Cliente Directo');
-      const prodNom = result.producto || 'Suscripción Digital';
-      const usdVal = Number(result.total_usd || 0).toFixed(2);
-      const bsVal = Number(monto).toFixed(2);
-      const cEmail = result.correo_cuenta || '';
-      const cPass = result.clave_cuenta || '';
-      const cProf = result.nombre_perfil || '';
-      const cPin = result.pin_perfil || '';
-      const bancoNombre = banco === 'BNC' ? 'Banco Nacional de Crédito (0191)' : 'Banco de Venezuela (0102)';
       const fechaHoraBanco = (parsedInfo?.fechaBanco || parsedInfo?.horaBanco)
         ? `${parsedInfo?.fechaBanco || 'Hoy'} ${parsedInfo?.horaBanco || ''}`.trim()
-        : nowStr;
+        : null;
 
-      const confirmText = `¡Hola ${cliNom}! 🎉 Confirmamos tu pago de ${prodNom} (${banco} Ref: ${cleanRef}).\n` +
-        `Tus credenciales ya están activas:\n` +
-        `📧 Correo: ${cEmail}\n🔑 Clave: ${cPass}\n` +
-        (cProf ? `👤 Perfil: ${cProf}\n` : '') +
-        (cPin ? `🔒 PIN: ${cPin}\n` : '') +
-        `¡Que disfrutes tu servicio! ⭐`;
-
-      const msg = `🧾 <b>COMPROBANTE DE CONCILIACIÓN AUTOMÁTICA</b>\n` +
-        `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-        `🆔 <b>Nro. de Orden:</b> <code>#${orderShort}</code>\n` +
-        `🏦 <b>Banco Involucrado:</b> <b>${bancoNombre}</b>\n` +
-        `🔢 <b>Nro. de Referencia:</b> <code>${cleanRef}</code>\n` +
-        `💵 <b>Monto Recibido:</b> <b>Bs. ${bsVal}</b> (<b>$${usdVal} USD</b>)\n` +
-        `⏰ <b>Fecha y Hora (Banco):</b> ${fechaHoraBanco}\n` +
-        `🛒 <b>Producto / Servicio:</b> <b>${prodNom}</b>\n` +
-        `👤 <b>Usuario Involucrado:</b> <b>${cliNom}</b> [<b>${cliRol}</b>]\n` +
-        `📱 <b>Teléfono de Origen:</b> <code>${cleanTel || (cliTel ? String(cliTel).replace(/\D/g, '') : 'No detectado')}</code>\n` +
-        `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-        `🔑 <b>Credenciales Entregadas:</b>\n` +
-        (cEmail ? `📧 <b>Correo:</b> <code>${cEmail}</code>\n` : '') +
-        (cPass ? `🔑 <b>Clave:</b> <code>${cPass}</code>\n` : '') +
-        (cProf ? `👤 <b>Perfil:</b> <code>${cProf}</code>\n` : '') +
-        (cPin ? `🔒 <b>PIN:</b> <code>${cPin}</code>\n` : '') +
-        `\n📝 <b>Mensaje listo para copiar:</b>\n` +
-        `<code>${confirmText}</code>\n` +
-        `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-        `✅ <i>Pago validado por coincidencia (4/6 dígitos en 24h) y liberado de forma segura en la tienda.</i>`;
-
-      // Si el cliente tiene vinculado su Telegram, entregarle sus credenciales de inmediato por Bot Diego
-      if (result.telegram_chat_id) {
-        const clientMsg = `🎉 <b>¡PAGO VERIFICADO CON ÉXITO (${banco})!</b>\n\n` +
-          `Tu compra de <b>${prodNom}</b> ha sido validada y entregada al instante.\n\n` +
-          `📱 <b>Datos de acceso activados:</b>\n` +
-          (cEmail ? `📧 <b>Correo:</b> <code>${cEmail}</code>\n` : '') +
-          (cPass ? `🔑 <b>Clave:</b> <code>${cPass}</code>\n` : '') +
-          (cProf ? `👤 <b>Perfil:</b> ${cProf}\n` : '') +
-          (cPin ? `🔒 <b>PIN:</b> <code>${cPin}</code>\n` : '') +
-          `\n✅ Tus credenciales también quedan respaldadas en <b>Mi Portal</b> en nuestra tienda web.\n\n¡Gracias por preferirnos!`;
-
-        await notifyCustomerTelegram(result.telegram_chat_id, clientMsg);
-      }
-
-      await notifyGregoryTelegram(msg);
+      await sendDeliveryReceipt(result, monto, banco, cleanRef, cleanTel, fechaHoraBanco);
 
       return res.status(200).json({
         ok: true,
@@ -318,7 +434,7 @@ export default async function handler(req, res) {
       });
     } else {
       // REGISTRADO EN BUFFER A LA ESPERA DEL CLIENTE
-      const bancoNombre = banco === 'BNC' ? 'Banco Nacional de Crédito (0191)' : 'Banco de Venezuela (0102)';
+      const bancoNombre = banco === 'BNC' ? 'Banco Nacional de Crédito (0191)' : (banco === 'BANESCO' ? 'Banesco (0134)' : (banco === 'MERCANTIL' ? 'Mercantil (0105)' : (banco === 'BANCAMIGA' ? 'Bancamiga (0172)' : 'Banco de Venezuela (0102)')));
       const fechaHoraBanco = (parsedInfo?.fechaBanco || parsedInfo?.horaBanco)
         ? `${parsedInfo?.fechaBanco || 'Hoy'} ${parsedInfo?.horaBanco || ''}`.trim()
         : 'Recibido ahora';

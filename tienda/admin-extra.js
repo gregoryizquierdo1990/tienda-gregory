@@ -2167,7 +2167,9 @@ const EXTRA = {
     try {
       const pms = [
         sb.from('orders')
-          .select('id,customer_id,product_id,profile_id,total_usd,referencia,inicia,vence,gcal_event_id,estado,customers!customer_id(nombre,email,telefono),products(nombre)')
+          .select('id,customer_id,product_id,profile_id,total_usd,referencia,inicia,vence,gcal_event_id,estado,no_renueva,customers!customer_id(nombre,email,telefono),products(nombre)')
+          .in('estado', ['entregado', 'pagado', 'aprobado'])
+          .or('no_renueva.is.null,no_renueva.eq.false')
           .not('vence', 'is', null)
           .gte('vence', startMonth)
           .lte('vence', endMonth),
@@ -2232,10 +2234,20 @@ const EXTRA = {
 
     const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
+    // Filtrar pedidos válidos: solo activos, no cancelados/vencidos, no marcados como no renueva,
+    // y si tienen profile_id que ya está en profiles_inventory de este mes, no duplicarlos
+    const activeProfIds = new Set(profiles.map(p => p.id));
+    const validOrders = orders.filter(o => {
+      if (!['entregado', 'pagado', 'aprobado'].includes(o.estado)) return false;
+      if (o.no_renueva) return false;
+      if (o.profile_id && activeProfIds.has(o.profile_id)) return false;
+      return true;
+    });
+
     // Mapear eventos por fecha (YYYY-MM-DD)
-    const linkedGcalIds = new Set(orders.map(o => o.gcal_event_id).filter(Boolean));
+    const linkedGcalIds = new Set(validOrders.map(o => o.gcal_event_id).filter(Boolean));
     const eventsByDate = {};
-    orders.forEach(o => {
+    validOrders.forEach(o => {
       const d = o.vence;
       if (!eventsByDate[d]) eventsByDate[d] = { orders: [], mothers: [], profiles: [], gcal: [] };
       eventsByDate[d].orders.push(o);
@@ -2254,7 +2266,7 @@ const EXTRA = {
       if (!g || !g.id) return;
       g._isLinked = linkedGcalIds.has(g.id);
       if (g._isLinked) {
-        g._order = orders.find(o => o.gcal_event_id === g.id);
+        g._order = validOrders.find(o => o.gcal_event_id === g.id);
       }
       const d = GCal.getEventDate(g);
       if (d) {
@@ -2263,7 +2275,7 @@ const EXTRA = {
       }
     });
 
-    const totalOrdersMonth = orders.length;
+    const totalOrdersMonth = validOrders.length;
     const totalMothersMonth = mothers.length;
     const totalProfilesMonth = profiles.length;
     const totalGcalMonth = gcalEvents.length;
@@ -2616,7 +2628,9 @@ const EXTRA = {
         // 2. Traer todos los pedidos y cuentas madre del mes
         const [{ data: curOrders, error: curErr }, { data: curMothers }] = await Promise.all([
           sb.from('orders')
-            .select('id,customer_id,product_id,profile_id,inicia,vence,gcal_event_id,estado,customers!customer_id(nombre,email,telefono),products(nombre)')
+            .select('id,customer_id,product_id,profile_id,inicia,vence,gcal_event_id,estado,no_renueva,customers!customer_id(nombre,email,telefono),products(nombre)')
+            .in('estado', ['entregado', 'pagado', 'aprobado'])
+            .or('no_renueva.is.null,no_renueva.eq.false')
             .not('vence', 'is', null)
             .gte('vence', startMonth)
             .lte('vence', endMonth),
@@ -3652,7 +3666,7 @@ Cobrar antes de ${fVenceCred}`;
 
               try {
                 const ordPromise = sb.from('orders')
-                  .update({ estado: 'vencido', no_renueva: false })
+                  .update({ estado: 'vencido', no_renueva: true, no_renueva_motivo: 'Perfil liberado / no renovado' })
                   .eq('profile_id', profId)
                   .in('estado', ['entregado', 'pagado']);
                 const ordTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_ORDERS')), 4000));

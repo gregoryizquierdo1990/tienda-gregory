@@ -5408,6 +5408,11 @@ async function buyDlg(id){
           const { data: bdvMatch } = await sb.rpc('verificar_orden_bdv_buffer', { p_order_id: ordId });
           if (bdvMatch?.matched) {
             autoConciliado = true;
+            fetch('/api/conciliar-bdv', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'notify_buffer_match', data: bdvMatch })
+            }).catch(e => console.warn('Error notificando buffer match:', e));
           }
         } catch(eBdv) {
           console.warn('Verificación buffer BDV:', eBdv);
