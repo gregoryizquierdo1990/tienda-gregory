@@ -1033,7 +1033,7 @@ async function ensureAdminExtraLoaded() {
       existing.remove();
     }
     const script = document.createElement('script');
-    script.src = '/admin-extra.js?v=26';
+    script.src = '/admin-extra.js?v=27';
     script.async = true;
     const timeout = setTimeout(() => {
       if (typeof EXTRA !== 'undefined' && Object.keys(EXTRA).length > 0) resolve(true);
@@ -11094,7 +11094,7 @@ async function admin(t, opts = {}){
 
           try {
             const ordPromise = sb.from('orders')
-              .update({ estado: 'vencido', no_renueva: false })
+              .update({ estado: 'vencido', no_renueva: true, no_renueva_motivo: 'Perfil liberado / no renovado' })
               .eq('profile_id', profId)
               .in('estado', ['entregado', 'pagado']);
             const ordTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_ORDERS')), 4000));
