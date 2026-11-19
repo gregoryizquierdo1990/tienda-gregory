@@ -365,7 +365,7 @@ ${perfil ? `👤 <b>Perfil:</b> <code>${perfil}</code>\n` : ''}${pin ? `🔒 <b>
   }
 
   try {
-    const botKey = type === 'despacho_automatico_zeny' ? 'sahara' : 'milos';
+    const botKey = type === 'despacho_automatico_zeny' ? 'sahara' : 'ramses';
     const resNotify = await sendAll(kind, plainMsg, htmlMsg, null, botKey);
     return res.json({ ok: true, bot: botKey, ...resNotify });
   } catch (err) {

@@ -9,13 +9,13 @@
 // ==============================================================================================
 import { U, K, sbRest, getSecret } from './_lib.js';
 
-const MILOS_BOT_TOKEN = '9018604803:AAGrRViH6W6Ct2FTP65RqbUga6u0uFZ6gDg';
+const RAMSES_BOT_TOKEN = '9010437688:AAGJ6VaBNo_vls_zdgw4QA-Ol6Tce6D3mQY';
 const GREGORY_CHAT_ID = '1252102820';
 
 // Bot Julián: Notifica a Gregory en su chat personal
 async function notifyGregoryTelegram(text) {
   try {
-    const token = await getSecret('telegram_bdv_bot_token') || MILOS_BOT_TOKEN;
+    const token = await getSecret('telegram_bdv_bot_token') || RAMSES_BOT_TOKEN;
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -30,11 +30,11 @@ async function notifyGregoryTelegram(text) {
   }
 }
 
-// Bot Diego: Entrega credenciales y avisos oficiales a clientes y revendedores
+// Bot Ramses: Entrega credenciales y avisos oficiales a clientes y revendedores
 async function notifyCustomerTelegram(chatId, text) {
   if (!chatId) return;
   try {
-    const token = await getSecret('telegram_token') || MILOS_BOT_TOKEN;
+    const token = await getSecret('telegram_token') || RAMSES_BOT_TOKEN;
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

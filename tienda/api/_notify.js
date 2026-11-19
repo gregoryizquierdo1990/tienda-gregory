@@ -9,11 +9,11 @@ try {
 export const ADMIN_CHAT_ID = '1252102820';
 
 export const BOTS = {
-  milos: {
-    name: 'Milos',
-    username: 'agentemilos_bot',
-    token: '9018604803:AAGrRViH6W6Ct2FTP65RqbUga6u0uFZ6gDg',
-    role: 'Orquestador Inteligente & Supervisor'
+  ramses: {
+    name: 'Ramses',
+    username: 'agenteramses_bot',
+    token: '9010437688:AAGJ6VaBNo_vls_zdgw4QA-Ol6Tce6D3mQY',
+    role: 'Orquestador Inteligente, Supervisor & Reportes'
   },
   esteban: {
     name: 'Esteban',
@@ -21,23 +21,23 @@ export const BOTS = {
     token: '9281654307:AAFOfFL0PlLFHAyaoGRyBlhz-faKrFqV8E4',
     role: 'Reporte Matutino 8:00 AM'
   },
-  ramses: {
-    name: 'Ramses',
-    username: 'agenteramses_bot',
-    token: '9010437688:AAGJ6VaBNo_vls_zdgw4QA-Ol6Tce6D3mQY',
-    role: 'Reporte Cierre 9:00 PM'
-  },
   sahara: {
     name: 'Sahara',
     username: 'agentesahara_bot',
     token: '9130459367:AAGpInOIOdln8MrxmcUZqhP6y0q-Zc-CDl8',
     role: 'Finanzas & Despachos Zeny'
+  },
+  milos: {
+    name: 'Milos',
+    username: 'agentemilos_bot',
+    token: '9018604803:AAGrRViH6W6Ct2FTP65RqbUga6u0uFZ6gDg',
+    role: 'Externo / Desvinculado'
   }
 };
 
-export async function sendTelegramBot(botKey = 'milos', msgHtml, plainMsg, targetChatId = null) {
+export async function sendTelegramBot(botKey = 'ramses', msgHtml, plainMsg, targetChatId = null) {
   try {
-    const botCfg = BOTS[botKey] || BOTS.milos;
+    const botCfg = BOTS[botKey] || BOTS.ramses;
     const token = botCfg.token;
     const chatId = targetChatId || ADMIN_CHAT_ID;
 
@@ -82,7 +82,8 @@ export async function sendTelegramBot(botKey = 'milos', msgHtml, plainMsg, targe
 }
 
 export async function sendMilos(msgHtml, plainMsg, targetChatId = null) {
-  return sendTelegramBot('milos', msgHtml, plainMsg, targetChatId);
+  // Milos ha sido desvinculado de este proyecto. Sus tareas fueron asignadas a Ramses.
+  return sendRamses(msgHtml, plainMsg, targetChatId);
 }
 
 export async function sendEsteban(msgHtml, plainMsg, targetChatId = null) {
@@ -98,14 +99,14 @@ export async function sendSahara(msgHtml, plainMsg, targetChatId = null) {
 }
 
 // Mantener compatibilidad directa con código existente
-export async function sendTelegram(msgHtml, plainMsg, botKey = 'milos', targetChatId = null) {
+export async function sendTelegram(msgHtml, plainMsg, botKey = 'ramses', targetChatId = null) {
   return sendTelegramBot(botKey, msgHtml, plainMsg, targetChatId);
 }
 
-export async function sendAll(kind, msg, htmlMsg, targetUserId = null, botKey = 'milos') {
+export async function sendAll(kind, msg, htmlMsg, targetUserId = null, botKey = 'ramses') {
   const out = { telegram: false, push: 0, errores: [] };
 
-  // 1. Envío a Telegram por el bot indicado (por defecto Milos o Sahara para zeny)
+  // 1. Envío a Telegram por el bot indicado (por defecto Ramses o Sahara para zeny)
   if (!targetUserId) {
     const tgRes = await sendTelegramBot(botKey, htmlMsg || msg, msg);
     out.telegram = tgRes.ok;

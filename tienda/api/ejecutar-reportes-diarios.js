@@ -14,7 +14,7 @@
 // 4. AGENTE RAMSES (@agenteramses_bot) - Soporta ejecución de cierre de caja (ayer u hoy en demanda).
 
 import { sbRest, formatearFecha } from './_lib.js';
-import { sendEsteban, sendRamses, sendMilos } from './_notify.js';
+import { sendEsteban, sendRamses } from './_notify.js';
 
 export default async function handler(req, res) {
   // Verificación de seguridad CRON_SECRET de Vercel (si está configurado)
@@ -183,7 +183,7 @@ export default async function handler(req, res) {
               `Renueva tus accesos en línea:\n` +
               `🌐 <a href="https://www.gregoryizquierdo.xyz">https://www.gregoryizquierdo.xyz</a>\n` +
               `⚡ O por Pago Móvil al 04242809333. ¡Gracias por preferirnos!`;
-            await sendMilos(directTg, null, cChatId).catch(() => {});
+            await sendRamses(directTg, null, cChatId).catch(() => {});
           }
         }
 

@@ -1033,7 +1033,7 @@ async function ensureAdminExtraLoaded() {
       existing.remove();
     }
     const script = document.createElement('script');
-    script.src = '/admin-extra.js?v=27';
+    script.src = '/admin-extra.js?v=28';
     script.async = true;
     const timeout = setTimeout(() => {
       if (typeof EXTRA !== 'undefined' && Object.keys(EXTRA).length > 0) resolve(true);
@@ -1377,7 +1377,7 @@ function compilarPlantilla(templateText, datos = {}) {
   const mUsd = datos.monto_usd != null ? (typeof datos.monto_usd === 'number' ? datos.monto_usd.toFixed(2) : Number(datos.monto_usd || 0).toFixed(2)) : '0.00';
   const mBs = datos.monto_bs != null ? (typeof datos.monto_bs === 'number' ? datos.monto_bs.toFixed(2) : Number(datos.monto_bs || 0).toFixed(2)) : '0.00';
   const tasa = datos.tasa_bcv || (typeof S !== 'undefined' && S.rate ? Number(S.rate).toFixed(2) : '0.00');
-  const neg = datos.negocio || (typeof S !== 'undefined' && (S.franchise?.nombre_comercial || S.settings?.negocio?.nombre)) || 'Sede Central / Milos';
+  const neg = datos.negocio || (typeof S !== 'undefined' && (S.franchise?.nombre_comercial || S.settings?.negocio?.nombre)) || 'Sede Central / Ramses';
   const portal = datos.portal_url || (typeof S !== 'undefined' && S.franchise ? location.origin : 'https://www.gregoryizquierdo.xyz');
   const vend = datos.vendedor || (typeof S !== 'undefined' && (S.me?.nombre || S.user?.user_metadata?.full_name)) || 'Revendedor Autorizado';
   const telVend = datos.telefono_vendedor || (typeof S !== 'undefined' && (S.me?.telefono || S.settings?.negocio?.telefono)) || '+584242809333';
@@ -7987,23 +7987,23 @@ async function portal(){
         ` : '')}
       </div>
 
-      <!-- 4. Asistente Interactivo Milos (Telegram) -->
+      <!-- 4. Asistente Interactivo Ramses (Telegram) -->
       <div class="card portal-summary-card" style="border:1.5px solid rgba(0,136,204,.35);background:linear-gradient(135deg,rgba(0,136,204,.08),rgba(15,23,42,.6))">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <span class="mut" style="font-size:.82rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#38bdf8">🤖 Milos Telegram</span>
+          <span class="mut" style="font-size:.82rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#38bdf8">🤖 Ramses Telegram</span>
           <span class="pill" style="font-size:.7rem;${S.me?.telegram_chat_id ? 'background:rgba(0,245,160,.12);color:#00f5a0;border-color:rgba(0,245,160,.35)' : 'background:rgba(0,136,204,.15);color:#38bdf8;border-color:rgba(0,136,204,.35)'}">
             ${S.me?.telegram_chat_id ? '🟢 Conectado' : '⚡ 1 Clic'}
           </span>
         </div>
         <div>
-          <div style="font-weight:800;font-size:1.15rem;color:#fff;margin:4px 0">@agentemilos_bot</div>
+          <div style="font-weight:800;font-size:1.15rem;color:#fff;margin:4px 0">@agenteramses_bot</div>
           <div class="mut" style="font-size:.8rem;line-height:1.35">
             ${S.me?.telegram_chat_id ? 'Tu cuenta está sincronizada. Consulta tus credenciales activas, PINs, saldos en Wallet Zeny y deudas en tiempo real.' : 'Conecta tu cuenta para consultar tus membresías, PINs, deudas y saldo en tiempo real desde Telegram.'}
           </div>
         </div>
         <div style="margin-top:14px">
           <button id="btnConnectTelegram" style="width:100%;background:linear-gradient(135deg,#0088cc,#00a884);color:#fff;font-weight:800;border:none;border-radius:10px;padding:9px 12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">
-            ✈️ ${S.me?.telegram_chat_id ? 'Abrir @agentemilos_bot' : 'Conectar con Milos'}
+            ✈️ ${S.me?.telegram_chat_id ? 'Abrir @agenteramses_bot' : 'Conectar con Ramses'}
           </button>
         </div>
       </div>
@@ -8346,12 +8346,12 @@ async function portal(){
     };
   }
 
-  // Conectar con Asistente Telegram Milos
+  // Conectar con Asistente Telegram Ramses
   const btnTg = $('#btnConnectTelegram');
   if(btnTg){
     btnTg.onclick = async () => {
       if(S.me?.telegram_chat_id){
-        window.open('https://t.me/agentemilos_bot', '_blank');
+        window.open('https://t.me/agenteramses_bot', '_blank');
         return;
       }
       const prevHtml = btnTg.innerHTML;
@@ -8369,11 +8369,11 @@ async function portal(){
           window.open(d.url, '_blank');
           toast('Redirigiendo a Telegram... Presiona INICIAR para vincular.');
         } else {
-          window.open('https://t.me/agentemilos_bot', '_blank');
+          window.open('https://t.me/agenteramses_bot', '_blank');
           toast('Escribe /start en el bot e ingresa tu ID o correo.');
         }
       } catch(err){
-        window.open('https://t.me/agentemilos_bot', '_blank');
+        window.open('https://t.me/agenteramses_bot', '_blank');
         toast('Escribe /start en el bot e ingresa tu ID o correo.');
       } finally {
         btnTg.disabled = false;
