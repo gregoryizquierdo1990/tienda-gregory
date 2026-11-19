@@ -429,8 +429,8 @@ export default async function handler(req, res) {
     }
   }
 
-  // 7. Acciones Públicas (disponibles incluso sin estar logueado)
-  const isTasa = lowerText.includes('tasa') || lowerText.includes('bcv') || lowerText.includes('dolar') || lowerText === '/tasa';
+  // 7. Acciones de Botones Públicos
+  const isTasa = lowerText === '💱 tasa bcv actual' || lowerText === '💱 tasa bcv & pagos' || lowerText === '/tasa' || lowerText === 'tasa bcv';
   if (isTasa) {
     const { rate, fecha } = await getBcvRate();
     const rateText = `💵 <b>Tasa Oficial Banco Central de Venezuela (BCV):</b>\n\n` +
@@ -438,25 +438,23 @@ export default async function handler(req, res) {
       `📅 <i>Fecha: ${escHtml(fecha)}</i>\n\n` +
       `<i>Esta es la tasa oficial aplicada a todas las compras, recargas y cuotas de la tienda.</i>`;
     const cust = session?.customer_id ? (await sbRest(`customers?id=eq.${session.customer_id}&limit=1`))?.[0] : null;
-    await sendTelegram(token, chatId, rateText, session?.step === 'authenticated' ? getCustomerKeyboard(cust) : null);
+    await sendTelegram(token, chatId, rateText, session?.step === 'authenticated' ? getCustomerKeyboard(cust, isAdmin) : null);
     return res.status(200).end();
   }
 
-  const isTienda = lowerText.includes('tienda') || lowerText.includes('catálogo tienda') || lowerText.includes('catalogo tienda') || lowerText.includes('comprar') || lowerText === '/tienda';
+  const isTienda = lowerText === '🛍️ catálogo tienda' || lowerText === '/tienda';
   if (isTienda) {
     const storeText = `🛒 <b>Catálogo Oficial de la Tienda Gregory Izquierdo:</b>\n\n` +
       `Explora nuestras membresías de streaming, combos en promoción, servicios bajo pedido y gaming:\n\n` +
       `🌐 <b>Tienda Online:</b> <a href="https://www.gregoryizquierdo.xyz">https://www.gregoryizquierdo.xyz</a>\n` +
       `⚡ Entregas automatizadas e inmediatas 24/7 con Pago Móvil BDV y BNC.`;
     const cust = session?.customer_id ? (await sbRest(`customers?id=eq.${session.customer_id}&limit=1`))?.[0] : null;
-    await sendTelegram(token, chatId, storeText, session?.step === 'authenticated' ? getCustomerKeyboard(cust) : null);
+    await sendTelegram(token, chatId, storeText, session?.step === 'authenticated' ? getCustomerKeyboard(cust, isAdmin) : null);
     return res.status(200).end();
   }
 
   // Métodos de Pago Oficiales (BDV, BNC, Binance)
-  const isMetodosPago = lowerText.includes('métodos de pago') || lowerText.includes('metodos de pago') ||
-    lowerText.includes('formas de pago') || lowerText.includes('pago movil') || lowerText.includes('pago móvil') ||
-    lowerText.includes('donde pagar') || lowerText.includes('datos de pago') || lowerText === '/pagos';
+  const isMetodosPago = lowerText === '💳 métodos de pago' || lowerText === '/pagos';
   if (isMetodosPago) {
     const pagosText = `💳 <b>MÉTODOS OFICIALES DE PAGO:</b>\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
@@ -476,12 +474,11 @@ export default async function handler(req, res) {
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
       `💡 <i>Toca sobre cualquier dato para copiarlo en tu portapapeles. Al pagar por BDV o BNC, el sistema concilia tu referencia y entrega tus credenciales de forma 100% automatizada.</i>`;
     const cust = session?.customer_id ? (await sbRest(`customers?id=eq.${session.customer_id}&limit=1`))?.[0] : null;
-    await sendTelegram(token, chatId, pagosText, session?.step === 'authenticated' ? getCustomerKeyboard(cust) : null);
+    await sendTelegram(token, chatId, pagosText, session?.step === 'authenticated' ? getCustomerKeyboard(cust, isAdmin) : null);
     return res.status(200).end();
   }
 
-  const isSoporte = lowerText.includes('soporte') || lowerText.includes('ayuda') || lowerText.includes('contacto') ||
-    lowerText.includes('asesor') || lowerText.includes('whatsapp') || lowerText === '/soporte';
+  const isSoporte = lowerText === '📞 soporte técnico' || lowerText === '📞 soporte prioritario' || lowerText === '/soporte';
   if (isSoporte) {
     const neg = (await sbRest('settings?key=eq.negocio&select=value'))?.[0]?.value || {};
     const tel = (neg.telefono || '+584242809333').replace(/\D/g, '');
@@ -491,21 +488,19 @@ export default async function handler(req, res) {
       `📧 <b>Correo:</b> ${escHtml(neg.correo || 'emprendimientogregoryizquierdo@gmail.com')}\n\n` +
       `¡Estamos siempre a tu orden para ayudarte!`;
     const cust = session?.customer_id ? (await sbRest(`customers?id=eq.${session.customer_id}&limit=1`))?.[0] : null;
-    await sendTelegram(token, chatId, sopText, session?.step === 'authenticated' ? getCustomerKeyboard(cust) : null);
+    await sendTelegram(token, chatId, sopText, session?.step === 'authenticated' ? getCustomerKeyboard(cust, isAdmin) : null);
     return res.status(200).end();
   }
 
-  // 8. Si no está autenticado y pide información personal:
-  if (session?.step !== 'authenticated' || !session?.customer_id) {
-    const isPrivateQuery = lowerText.includes('servicio') || lowerText.includes('membresia') || lowerText.includes('pantalla') ||
-      lowerText.includes('saldo') || lowerText.includes('zeny') || lowerText.includes('wallet') ||
-      lowerText.includes('deuda') || lowerText.includes('credito') || lowerText.includes('cuota') ||
-      lowerText.includes('cliente') || lowerText.includes('revendedor');
+  // 8. Si no está autenticado y no es administrador:
+  if (!isAdmin && (session?.step !== 'authenticated' || !session?.customer_id)) {
+    const isExplicitPrivateButton = lowerText.startsWith('/servicios') || lowerText.startsWith('/saldo') ||
+      lowerText.startsWith('/cuotas') || lowerText.startsWith('/historial') || lowerText.startsWith('/clientes');
 
-    if (isPrivateQuery) {
+    if (isExplicitPrivateButton) {
       const reqLoginMsg = `🔐 <b>Acceso a Información Personal</b>\n\n` +
-        `Para consultar tus servicios activos, saldos o cartera, primero debes iniciar sesión.\n\n` +
-        `Escribe <b>/start</b> para identificarte con tu correo, teléfono o ID de cliente/revendedor.`;
+        `Para consultar tus membresías activas, PINs o saldos personales, primero debes identificarte.\n\n` +
+        `Escribe <b>/start</b> para iniciar sesión con tu correo, teléfono o ID de cliente/revendedor.`;
       await sendTelegram(token, chatId, reqLoginMsg);
       return res.status(200).end();
     }
@@ -513,8 +508,7 @@ export default async function handler(req, res) {
     // Verificar si coincide con algún bot_command personalizado del admin
     const cmds = await sbRest('bot_commands?activo=eq.true&order=orden');
     const hit = cmds?.find(c => c.trigger.toLowerCase() === lowerText.split('@')[0]) ||
-                cmds?.find(c => !c.trigger.startsWith('/') && c.trigger !== '*' && lowerText.includes(c.trigger.toLowerCase())) ||
-                cmds?.find(c => c.trigger === '*');
+                cmds?.find(c => !c.trigger.startsWith('/') && c.trigger !== '*' && lowerText === c.trigger.toLowerCase());
     if (hit) {
       const { rate } = await getBcvRate();
       const neg = (await sbRest('settings?key=eq.negocio&select=value'))?.[0]?.value || {};
@@ -524,6 +518,40 @@ export default async function handler(req, res) {
         .replaceAll('{correo}', neg.correo || '');
       await sendTelegram(token, chatId, escHtml(reply));
       return res.status(200).end();
+    }
+
+    // Si es un visitante libre preguntando cualquier cosa: ¡Responder con Inteligencia Artificial Gemini!
+    try {
+      await fetch(`https://api.telegram.org/bot${token}/sendChatAction`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, action: 'typing' })
+      }).catch(() => {});
+
+      const replyAi = await askGemini({
+        prompt: rawText,
+        history: session?.ai_history || [],
+        userType: 'customer',
+        userName: 'Visitante'
+      });
+
+      if (replyAi && replyAi.trim()) {
+        const newHistory = [
+          ...(session?.ai_history || []).slice(-6),
+          { role: 'user', parts: [{ text: rawText }] },
+          { role: 'model', parts: [{ text: replyAi }] }
+        ];
+
+        await sbRest(`telegram_sessions?chat_id=eq.${chatId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ ai_history: newHistory, updated_at: new Date().toISOString() })
+        }).catch(() => {});
+
+        await sendTelegram(token, chatId, replyAi);
+        return res.status(200).end();
+      }
+    } catch (errAi) {
+      console.error('Error al responder con Gemini a visitante en Telegram:', errAi);
     }
 
     await sendTelegram(token, chatId, `${GREETING_BASE}\n\nEscribe <b>/start</b> para iniciar sesión con tu cuenta de la tienda o <b>/soporte</b> si requieres asistencia.`);
