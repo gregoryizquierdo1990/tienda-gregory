@@ -11,106 +11,106 @@ BEGIN;
 -- ------------------------------------------------------------------------------
 INSERT INTO public.products (
   id, category_id, categoria, nombre, tipo, precio_usd, precio_revendedor_usd, precio_binance_usd,
-  costo_usdt, costo_bs, duracion_dias, garantia_dias, orden, activo, badge, descripcion, permite_cuotas, es_exclusivo_central
+  costo_usdt, costo_bs, duracion_dias, garantia_dias, orden, activo, descripcion, permite_cuotas, es_exclusivo_central
 )
 VALUES
   (
     'a1b2c3d4-0001-4000-8000-000000000001',
     'e23806c0-6237-4dfc-bf16-99a7e8e66b23',
     'Música & Productividad',
-    'CINEFLIX PRO APK',
+    'CineFlix Pro',
     'servicio',
     3.00, 2.00, 1.20,
-    0.95, 0.00, 30, 30, 27, true, 'POPULAR',
-    'Acceso CineFlix Pro APK con películas, series y estrenos en alta definición. Compatible con teléfonos Android y Smart TVs / TV Box.',
+    0.95, 0.00, 30, 30, 27, true,
+    'Acceso prémium a CineFlix Pro para películas y series en alta definición. Compatible con teléfonos y Smart TVs / TV Box.',
     false, false
   ),
   (
     'a1b2c3d4-0002-4000-8000-000000000002',
     'e23806c0-6237-4dfc-bf16-99a7e8e66b23',
     'Música & Productividad',
-    'DIGITALVISION APK',
+    'DigitalVision',
     'servicio',
     3.00, 2.00, 1.20,
-    0.95, 0.00, 30, 30, 28, true, 'NUEVO',
-    'Acceso DigitalVision APK con canales en vivo, series y películas. Compatible con teléfonos Android y Smart TVs / TV Box.',
+    0.95, 0.00, 30, 30, 28, true,
+    'Streaming y televisión digital prémium DigitalVision. Compatible con dispositivos móviles y Smart TVs / TV Box.',
     false, false
   ),
   (
     'a1b2c3d4-0003-4000-8000-000000000003',
     'e23806c0-6237-4dfc-bf16-99a7e8e66b23',
     'Música & Productividad',
-    'MOVIEBOX APK',
+    'Movibox',
     'servicio',
     3.00, 2.00, 1.20,
-    0.95, 0.00, 30, 30, 29, true, 'OFERTA',
-    'Acceso MovieBox APK con catálogo ilimitado de películas y series en español. Compatible con teléfonos Android y Smart TVs / TV Box.',
+    0.95, 0.00, 30, 30, 29, true,
+    'Catálogo de películas, estrenos y series en streaming con Movibox. Disponible para teléfonos y Smart TVs / TV Box.',
     false, false
   ),
   (
     'a1b2c3d4-0004-4000-8000-000000000004',
     'e23806c0-6237-4dfc-bf16-99a7e8e66b23',
     'Música & Productividad',
-    'SUPTV APK',
+    'SupTv',
     'servicio',
     3.00, 2.00, 1.20,
-    0.95, 0.00, 30, 30, 30, true, 'TOP',
-    'Acceso SupTv APK con canales de entretenimiento y contenido prémium. Compatible con teléfonos Android y Smart TVs / TV Box.',
+    0.95, 0.00, 30, 30, 30, true,
+    'Transmisión de televisión en vivo y entretenimiento con SupTv. Compatible con teléfonos y Smart TVs / TV Box.',
     false, false
   ),
   (
     'a1b2c3d4-0005-4000-8000-000000000005',
     'e23806c0-6237-4dfc-bf16-99a7e8e66b23',
     'Música & Productividad',
-    'XUPERTV APK',
+    'XuperTv',
     'servicio',
     3.00, 2.00, 1.20,
-    0.95, 0.00, 30, 30, 31, true, 'POPULAR',
-    'Acceso XuperTV APK con canales en vivo, películas y series. Compatible tanto para teléfonos Android como para Smart TVs / TV Box / Firestick.',
+    0.95, 0.00, 30, 30, 31, true,
+    'Acceso a XuperTv para teléfonos Android y Smart TVs / TV Box / Firestick. Canales en vivo y streaming prémium.',
     false, false
   ),
   (
     'a1b2c3d4-0006-4000-8000-000000000006',
     'e23806c0-6237-4dfc-bf16-99a7e8e66b23',
     'Música & Productividad',
-    'SUPERTV ARGENTINA APK',
+    'SuperTV Argentina',
     'servicio',
     3.00, 2.00, 1.20,
-    0.95, 0.00, 30, 30, 32, true, 'NUEVO',
-    'Acceso SuperTV Argentina APK con canales en vivo, deportes y entretenimiento. Compatible con teléfonos Android y Smart TVs / TV Box.',
+    0.95, 0.00, 30, 30, 32, true,
+    'Canales en vivo de Argentina, deportes y entretenimiento con SuperTV Argentina. Compatible con teléfonos y Smart TVs.',
     false, false
   ),
   (
     'a1b2c3d4-0007-4000-8000-000000000007',
     'e23806c0-6237-4dfc-bf16-99a7e8e66b23',
     'Música & Productividad',
-    'DUOLINGO SUPER APK',
+    'Duolingo',
     'servicio',
     3.00, 2.00, 1.20,
-    0.95, 0.00, 30, 30, 33, true, 'POPULAR',
-    'Acceso Duolingo Super / Plus APK con vidas ilimitadas, lecciones sin anuncios y práctica personalizada para Android.',
+    0.95, 0.00, 30, 30, 33, true,
+    'Acceso prémium Duolingo Super para aprender idiomas sin límites, vidas infinitas y sin publicidad en Android.',
     false, false
   ),
   (
     'a1b2c3d4-0008-4000-8000-000000000008',
     'e23806c0-6237-4dfc-bf16-99a7e8e66b23',
     'Música & Productividad',
-    'GROK AI APK',
+    'Grok',
     'servicio',
     3.00, 2.00, 1.20,
-    0.95, 0.00, 30, 30, 34, true, 'NUEVO',
-    'Acceso Grok AI APK con funciones avanzadas de inteligencia artificial, análisis y respuestas en tiempo real para Android.',
+    0.95, 0.00, 30, 30, 34, true,
+    'Asistente de inteligencia artificial conversacional avanzada Grok AI para dispositivos móviles Android.',
     false, false
   ),
   (
     'a1b2c3d4-0009-4000-8000-000000000009',
     'e23806c0-6237-4dfc-bf16-99a7e8e66b23',
     'Música & Productividad',
-    'PERPLEXITY PRO APK',
+    'Perplexity',
     'servicio',
     3.00, 2.00, 1.20,
-    0.95, 0.00, 30, 30, 35, true, 'OFERTA',
-    'Acceso Perplexity Pro APK con motor de búsqueda y respuestas avanzadas impulsadas por IA para Android.',
+    0.95, 0.00, 30, 30, 35, true,
+    'Buscador y motor de respuestas con inteligencia artificial avanzada Perplexity Pro para dispositivos móviles Android.',
     false, false
   )
 ON CONFLICT (id) DO UPDATE SET
@@ -120,7 +120,6 @@ ON CONFLICT (id) DO UPDATE SET
   precio_revendedor_usd = EXCLUDED.precio_revendedor_usd,
   precio_binance_usd = EXCLUDED.precio_binance_usd,
   costo_usdt = EXCLUDED.costo_usdt,
-  badge = EXCLUDED.badge,
   activo = true;
 
 -- ------------------------------------------------------------------------------
@@ -128,7 +127,7 @@ ON CONFLICT (id) DO UPDATE SET
 -- ------------------------------------------------------------------------------
 INSERT INTO public.products (
   id, category_id, categoria, nombre, tipo, precio_usd, precio_revendedor_usd, precio_binance_usd,
-  costo_usdt, costo_bs, duracion_dias, garantia_dias, orden, activo, badge, descripcion, permite_cuotas, es_exclusivo_central
+  costo_usdt, costo_bs, duracion_dias, garantia_dias, orden, activo, descripcion, permite_cuotas, es_exclusivo_central
 )
 VALUES (
   'e7a9fcd1-9771-4bec-85ba-b139185de560',
@@ -136,8 +135,8 @@ VALUES (
   'Perfiles & Pantallas',
   'FLUJOTV PERFIL 60 DIAS',
   'pantalla',
-  8.50, 6.20, 5.15,
-  2.00, 2.40, 60, 60, 4, true, '60 DÍAS',
+  8.50, 6.30, 5.25,
+  2.00, 2.40, 60, 60, 4, true,
   'Perfil Oficial Flujo TV durante 60 días continuos de entretenimiento en alta definición.',
   false, false
 )

@@ -1512,8 +1512,13 @@ const EXTRA = {
           </button>
         </div>
 
-        <div style="flex:1;min-width:240px;max-width:380px">
-          <input id="inSearchOrders" value="${esc(box._searchQuery)}" placeholder="🔍 Buscar cliente, ref, servicio o ID..." style="width:100%;font-size:.82rem;padding:7px 12px;border-radius:10px">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="g" id="btnSyncBinancePay" type="button" style="padding:7px 13px;font-size:.78rem;font-weight:700;color:#f0b90b;border-color:rgba(240,185,11,.4);background:rgba(240,185,11,.1);display:inline-flex;align-items:center;gap:6px" title="Sincronizar y auto-conciliar pagos recientes de Binance Pay">
+            🟡 Sincronizar Binance Pay
+          </button>
+          <div style="flex:1;min-width:240px;max-width:380px">
+            <input id="inSearchOrders" value="${esc(box._searchQuery)}" placeholder="🔍 Buscar cliente, ref, servicio o ID..." style="width:100%;font-size:.82rem;padding:7px 12px;border-radius:10px">
+          </div>
         </div>
       </div>
 
@@ -1776,6 +1781,35 @@ const EXTRA = {
       btnMore.onclick = () => {
         box._ordersLimit = (box._ordersLimit || 60) + 60;
         render(true);
+      };
+    }
+
+    const btnSyncBinance = box.querySelector('#btnSyncBinancePay');
+    if (btnSyncBinance) {
+      btnSyncBinance.onclick = async () => {
+        btnSyncBinance.disabled = true;
+        const origHtml = btnSyncBinance.innerHTML;
+        btnSyncBinance.innerHTML = '⏳ Conectando con Binance...';
+        try {
+          const res = await fetch('/api/conciliar-binance', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'sync' })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Error al conectar con Binance');
+          if (data.matchedCount > 0) {
+            toast(`⚡ ¡${data.matchedCount} pedido(s) de Binance Pay conciliados y entregados automáticamente!`);
+            render(true);
+          } else {
+            toast(`🟡 Binance sincronizado (${data.transactionsReceived || 0} transacciones analizadas). No hay pedidos pendientes por conciliar.`);
+          }
+        } catch (errSync) {
+          alert('Error sincronizando Binance Pay: ' + (errSync.message || errSync));
+        } finally {
+          btnSyncBinance.disabled = false;
+          btnSyncBinance.innerHTML = origHtml;
+        }
       };
     }
 

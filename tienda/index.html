@@ -1033,7 +1033,7 @@ async function ensureAdminExtraLoaded() {
       existing.remove();
     }
     const script = document.createElement('script');
-    script.src = '/admin-extra.js?v=28';
+    script.src = '/admin-extra.js?v=29';
     script.async = true;
     const timeout = setTimeout(() => {
       if (typeof EXTRA !== 'undefined' && Object.keys(EXTRA).length > 0) resolve(true);
@@ -3281,6 +3281,15 @@ function getBrandInfo(nombre = ''){
   if(n.includes('paramount')) return { name: 'Paramount+', color: '#60A5FA', bg: 'rgba(96,165,250,0.25)' };
   if(n.includes('apple')) return { name: 'Apple TV', color: '#94A3B8', bg: 'rgba(148,163,184,0.25)' };
   if(n.includes('crunchyroll') || n.includes('crunchy')) return { name: 'Crunchyroll', color: '#FB923C', bg: 'rgba(251,146,60,0.25)' };
+  if(n.includes('xuper')) return { name: 'XuperTv', color: '#8B5CF6', bg: 'rgba(139,92,246,0.25)' };
+  if(n.includes('cineflix')) return { name: 'CineFlix Pro', color: '#06B6D4', bg: 'rgba(6,182,212,0.25)' };
+  if(n.includes('digitalvision')) return { name: 'DigitalVision', color: '#3B82F6', bg: 'rgba(59,130,246,0.25)' };
+  if(n.includes('movibox') || n.includes('moviebox')) return { name: 'Movibox', color: '#F59E0B', bg: 'rgba(245,158,11,0.25)' };
+  if(n.includes('suptv')) return { name: 'SupTv', color: '#6366F1', bg: 'rgba(99,102,241,0.25)' };
+  if(n.includes('supertv')) return { name: 'SuperTV', color: '#10B981', bg: 'rgba(16,185,129,0.25)' };
+  if(n.includes('duolingo')) return { name: 'Duolingo', color: '#22C55E', bg: 'rgba(34,197,94,0.25)' };
+  if(n.includes('grok')) return { name: 'Grok AI', color: '#EC4899', bg: 'rgba(236,72,153,0.25)' };
+  if(n.includes('perplexity')) return { name: 'Perplexity', color: '#14B8A6', bg: 'rgba(20,184,166,0.25)' };
   return { name: 'Oficial', color: '#00d4ff', bg: 'rgba(0,212,255,0.2)' };
 }
 function skeleton(){ return '<div class="hero"><div class="sk" style="min-height:120px;border:0"></div></div><div class="pgrid">'+'<div class="sk"></div>'.repeat(6)+'</div>'; }
@@ -3376,7 +3385,7 @@ function renderGrid(){
     } else if(S.tipo){
       matchesType = p.tipo === S.tipo && !isCombo;
     }
-    return matchesType && (p.nombre||'').toLowerCase().includes(q);
+    return matchesType && ((p.nombre||'').toLowerCase().includes(q) || (p.descripcion||'').toLowerCase().includes(q));
   });
   const g=$('#grid'); if(!g) return;
   g.innerHTML=list.map(productCard).join('')||'<p class="mut empty">Aún no hay productos disponibles en esta categoría. Vuelve pronto.</p>';
@@ -4457,20 +4466,23 @@ async function buyDlg(id){
           : (m.subtitulo || (m.tipo ? m.tipo.replace(/_/g, ' ') : 'Toca para ver los datos bancarios'));
 
         const isAutoBdv = m.tipo === 'pago_movil_bdv' || m.tipo === 'pago_movil_bnc' || /automatizado/i.test(m.nombre || '') || (m.nombre || '').includes('BDV') || (m.nombre || '').includes('BNC');
+        const isAutoCard = isAutoBdv || isMthBinance;
+        const autoColor = isMthBinance ? '#f0b90b' : '#00f5a0';
         return `
-          <div class="checkout-method-card ${isSel ? 'active' : ''}" data-pm-choose="${m.id}" style="${isAutoBdv ? 'border-color:rgba(0,245,160,.45);background:rgba(0,245,160,.03)' : ''}">
+          <div class="checkout-method-card ${isSel ? 'active' : ''}" data-pm-choose="${m.id}" style="${isAutoBdv ? 'border-color:rgba(0,245,160,.45);background:rgba(0,245,160,.03)' : (isMthBinance ? 'border-color:rgba(240,185,11,.45);background:rgba(240,185,11,.03)' : '')}">
             <div class="checkout-method-left">
               <div class="checkout-method-icon">${icon}</div>
               <div>
                 <div class="checkout-method-name">
                   ${esc(displayTitle)}
                   ${isAutoBdv ? `<span class="pill" style="font-size:.65rem;background:rgba(0,245,160,.18);color:#00f5a0;margin-left:6px;border:1px solid rgba(0,245,160,.4);font-weight:800">⚡ Liberación Automática</span>` : ''}
+                  ${isMthBinance ? `<span class="pill" style="font-size:.65rem;background:rgba(240,185,11,.18);color:#f0b90b;margin-left:6px;border:1px solid rgba(240,185,11,.4);font-weight:800">⚡ Auto-Entrega</span>` : ''}
                   ${binanceSpecial ? `<span class="pill" style="font-size:.65rem;background:rgba(240,185,11,.15);color:#f0b90b;margin-left:6px;border:1px solid rgba(240,185,11,.3);font-weight:700">$${Number(p.precio_binance_usd).toFixed(2)} USDT</span>` : ''}
                 </div>
-                <div class="checkout-method-type" style="${isAutoBdv ? 'color:#00f5a0;font-weight:600' : (binanceSpecial ? 'color:#f0b90b;font-weight:600' : '')}">${esc(displaySubtitle)}</div>
+                <div class="checkout-method-type" style="${isAutoCard ? `color:${autoColor};font-weight:600` : ''}">${esc(displaySubtitle)}</div>
               </div>
             </div>
-            <div class="checkout-method-arrow" style="font-size:1.2rem;font-weight:800;color:${isAutoBdv ? '#00f5a0' : 'inherit'}">›</div>
+            <div class="checkout-method-arrow" style="font-size:1.2rem;font-weight:800;color:${isAutoCard ? autoColor : 'inherit'}">›</div>
           </div>
         `;
       }).join('');
@@ -5181,6 +5193,7 @@ async function buyDlg(id){
     let displayMethodName = selectedMethod?.nombre || 'Pago Móvil';
     if(/pago\s*m[oó]vil/i.test(displayMethodName)) displayMethodName = 'Pago Móvil';
     const isAutoMethod = selectedMethod?.tipo === 'pago_movil_bdv' || selectedMethod?.tipo === 'pago_movil_bnc' || /automatizado/i.test(selectedMethod?.nombre || '') || (selectedMethod?.nombre || '').includes('BDV') || (selectedMethod?.nombre || '').includes('BNC');
+    const isAutoBinance = selectedMethod?.tipo === 'binance' || /binance/i.test(selectedMethod?.nombre || '');
 
     checkoutDlg.innerHTML = `
       <div class="checkout-card">
@@ -5198,6 +5211,17 @@ async function buyDlg(id){
               <div style="font-size:.78rem;color:#e6fffa;line-height:1.4">
                 <b style="color:#00f5a0;font-size:.84rem">¡Liberación Automática Inmediata!</b><br>
                 Al transferir por Pago Móvil (${(selectedMethod?.nombre||'').includes('BNC') ? 'BNC' : 'BDV'}) y colocar tu referencia, el sistema valida la transacción y te entrega tus accesos automáticamente en segundos.
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Banner Binance Pay Automatizado -->
+          ${isAutoBinance ? `
+            <div style="background:linear-gradient(135deg,rgba(240,185,11,.15),rgba(234,179,8,.1));border:1.5px solid #f0b90b;border-radius:12px;padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;gap:12px">
+              <span style="font-size:1.6rem">🟡</span>
+              <div style="font-size:.78rem;color:#fef9c3;line-height:1.4">
+                <b style="color:#f0b90b;font-size:.84rem">¡Liberación Automática con Binance Pay!</b><br>
+                Envía tu pago a nuestro Pay ID o Correo Binance. Al ingresar tu Order ID o Referencia, el sistema concilia de inmediato vía API y activa tu servicio en segundos.
               </div>
             </div>
           ` : ''}
@@ -5419,12 +5443,29 @@ async function buyDlg(id){
         }
       }
 
+      // Si el método seleccionado es Binance Pay, verificar y auto-conciliar de inmediato vía API
+      if (isAutoBinance && ordId) {
+        try {
+          const bRes = await fetch('/api/conciliar-binance', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ order_id: ordId })
+          });
+          const bData = await bRes.json();
+          if (bData?.orderResult?.matched || bData?.matchedCount > 0) {
+            autoConciliado = true;
+          }
+        } catch(eBin) {
+          console.warn('Verificación Binance Pay:', eBin);
+        }
+      }
+
       checkoutDlg.close();
       await loadPublic();
       if (autoConciliado) {
-        toast('⚡ ¡Pago verificado por el Banco! Tu suscripción se ha liberado y activado de inmediato en tu portal.');
-      } else if (isAutoMethod) {
-        toast(`⚡ Pedido registrado. Reservamos tu servicio por ${S.settings.reserva?.minutos||60} min. En cuanto el banco confirme tu transferencia, se liberará automáticamente.`);
+        toast('⚡ ¡Pago verificado con éxito! Tu suscripción se ha liberado y activado de inmediato en tu portal.');
+      } else if (isAutoMethod || isAutoBinance) {
+        toast(`⚡ Pedido registrado. Reservamos tu servicio por ${S.settings.reserva?.minutos||60} min. En cuanto se confirme tu transferencia, se liberará automáticamente.`);
       } else {
         toast(payPlan === 'cuotas' ? 'Pago de inicial enviado. Tus cuotas quedaron agendadas con éxito en tu portal.' : `Pedido enviado con éxito. Reservamos tu servicio por ${S.settings.reserva?.minutos||60} minutos.`);
       }
