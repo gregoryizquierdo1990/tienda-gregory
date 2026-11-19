@@ -1615,14 +1615,22 @@ const EXTRA = {
                     <td>
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
                         <b style="color:var(--c);font-size:.88rem">${esc(prodName)}</b>
-                        ${(o.profile_id || motherMail || profName) ? `
-                          <button type="button" class="g btn-view-order-creds" data-ord="${o.id}" style="padding:2px 7px;font-size:.68rem;color:#00f5a0;border-color:rgba(0,245,160,.4);font-weight:700;display:inline-flex;align-items:center;gap:3px;border-radius:6px;cursor:pointer" title="Ver ficha completa de credenciales y copiar para cliente">
-                            🔑 Ver Datos
+                        ${(o.profile_id || motherMail || profName || (prodName || '').toUpperCase().includes('APK') || o.products?.tipo === 'servicio') ? `
+                          <button type="button" class="g btn-view-order-creds" data-ord="${o.id}" style="padding:2px 7px;font-size:.68rem;color:#00f5a0;border-color:rgba(0,245,160,.4);font-weight:700;display:inline-flex;align-items:center;gap:3px;border-radius:6px;cursor:pointer" title="${((prodName || '').toUpperCase().includes('APK') || o.products?.tipo === 'servicio') ? 'Ver o asignar Código de Activación / PIN' : 'Ver ficha completa de credenciales y copiar para cliente'}">
+                            🔑 ${((prodName || '').toUpperCase().includes('APK') || o.products?.tipo === 'servicio') && !o.profile_id ? 'Código / PIN' : 'Ver Datos'}
                           </button>
                         ` : ''}
                       </div>
 
-                      ${(o.profile_id || motherMail || profName) ? `
+                      ${((prodName || '').toUpperCase().includes('APK') || (o.products?.tipo === 'servicio' && !o.profile_id)) ? `
+                        <div style="background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.25);border-radius:8px;padding:6px 8px;margin-top:5px;font-size:.72rem;line-height:1.35">
+                          <div style="display:flex;align-items:center;justify-content:space-between;gap:4px">
+                            <span style="color:#c4b5fd;font-weight:700">📲 Código Activación / PIN:</span>
+                            <b style="font-family:monospace;font-size:.8rem;color:#00f5a0">${esc(o.datos_recarga?.pin || o.datos_recarga?.codigo_activacion || 'Pendiente')}</b>
+                            ${(o.datos_recarga?.pin || o.datos_recarga?.codigo_activacion) ? `<button type="button" class="g" style="padding:0 4px;font-size:.62rem;border-radius:4px" data-clean-copy="${esc(o.datos_recarga?.pin || o.datos_recarga?.codigo_activacion)}" title="Copiar PIN">📋</button>` : ''}
+                          </div>
+                        </div>
+                      ` : ((o.profile_id || motherMail || profName) ? `
                         <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:6px 8px;margin-top:5px;font-size:.72rem;line-height:1.35">
                           ${motherMail ? `
                             <div style="display:flex;align-items:center;gap:4px;color:#f8fafc;word-break:break-all">
@@ -1717,8 +1725,8 @@ const EXTRA = {
                           </button>
                         ` : ''}
 
-                        ${(o.profile_id || motherMail || profName) ? `
-                          <button class="g btn-view-order-creds" data-ord="${o.id}" style="padding:4px 7px;font-size:.73rem;color:#00f5a0;border-color:rgba(0,245,160,.4);font-weight:700" title="Ver y copiar credenciales completas de la suscripción entregada">
+                        ${(o.profile_id || motherMail || profName || (prodName || '').toUpperCase().includes('APK') || o.products?.tipo === 'servicio') ? `
+                          <button class="g btn-view-order-creds" data-ord="${o.id}" style="padding:4px 7px;font-size:.73rem;color:#00f5a0;border-color:rgba(0,245,160,.4);font-weight:700" title="Ver y gestionar credenciales o código de activación">
                             🔑
                           </button>
                         ` : ''}
@@ -2035,22 +2043,26 @@ const EXTRA = {
         }
 
         const negocioNom = S.franchise?.nombre_comercial || S.settings?.negocio?.nombre || 'Emprendimiento Gregory Izquierdo';
-        const cleanMsg = typeof formatMessageTemplate === 'function'
-          ? formatMessageTemplate('datos_limpios_revendedor', {
-              servicio: prodName,
-              correo: mail,
-              clave: pass,
-              perfil: perf,
-              pin: pin || 'Sin PIN',
-              vence: vence || '30 días',
-              vendedor: negocioNom
-            })
-          : `*${prodName}*\nCorreo: ${mail}\nClave: ${pass}\nPerfil: ${perf}\nPIN: ${pin || 'Sin PIN'}\nVence: ${vence}\nVendedor: ${negocioNom}\n\n⚠️ Cuida tus accesos y disfruta tu servicio. Garantía activa durante todo el período.`;
+        const isApk = (prodName || '').toUpperCase().includes('APK') || ['xuper', 'cineflix', 'digitalvision', 'movibox', 'suptv', 'supertv'].some(k => (prodName || '').toLowerCase().includes(k)) || (!mail && !pass);
+
+        const cleanMsg = isApk
+          ? `*${prodName}*\n🔑 *PIN / Código de Activación:* ${pin || '[Ingresa el PIN]'}\n⏳ *Vence:* ${vence || '30 días'}\n🏪 *Vendedor:* ${negocioNom}\n\n⚠️ *Instrucciones:*\n1. Abre la aplicación en tu dispositivo.\n2. Ingresa este Código de Activación para iniciar sesión.\n3. Disfruta tu entretenimiento con garantía activa durante todo tu período. 🍿`
+          : (typeof formatMessageTemplate === 'function'
+              ? formatMessageTemplate('datos_limpios_revendedor', {
+                  servicio: prodName,
+                  correo: mail,
+                  clave: pass,
+                  perfil: perf,
+                  pin: pin || 'Sin PIN',
+                  vence: vence || '30 días',
+                  vendedor: negocioNom
+                })
+              : `*${prodName}*\nCorreo: ${mail}\nClave: ${pass}\nPerfil: ${perf}\nPIN: ${pin || 'Sin PIN'}\nVence: ${vence}\nVendedor: ${negocioNom}\n\n⚠️ Cuida tus accesos y disfruta tu servicio. Garantía activa durante todo el período.`);
 
         $('#dlgBody').innerHTML = `
           <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:10px;margin-bottom:14px">
             <h3 style="margin:0;display:flex;align-items:center;gap:8px">
-              <span>🔑</span> Datos de la Suscripción Entregada
+              <span>🔑</span> ${isApk ? 'Código de Activación APK (Manual)' : 'Datos de la Suscripción Entregada'}
             </h3>
             <span class="pill" style="font-size:.72rem;background:rgba(0,245,160,.15);color:#00f5a0;border-color:rgba(0,245,160,.4)">
               #${esc(ordId.slice(0, 8))}
@@ -2077,39 +2089,58 @@ const EXTRA = {
             ` : ''}
           </div>
 
-          <!-- Credenciales directas con botones de copiar -->
-          <div style="display:grid;gap:8px;margin-bottom:16px">
-            <div style="display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 12px">
-              <div>
-                <div class="mut" style="font-size:.68rem">✉️ CORREO / CUENTA MADRE</div>
-                <code style="font-size:.9rem;color:#38bdf8;font-weight:700">${esc(mail || '—')}</code>
+          ${isApk ? `
+            <!-- Ficha de Activación APK (Sin correo/clave/perfil, solo PIN manual) -->
+            <div style="background:rgba(139,92,246,.12);border:1.5px solid #8b5cf6;border-radius:12px;padding:12px 14px;margin-bottom:14px">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+                <div style="font-size:.78rem;color:#c4b5fd;font-weight:800;display:flex;align-items:center;gap:6px">
+                  <span>📲</span> CÓDIGO DE ACTIVACIÓN / PIN (APK MANUAL)
+                </div>
+                ${pin && pin !== 'Sin PIN' ? `<span class="pill" style="font-size:.65rem;background:rgba(0,245,160,.18);color:#00f5a0;border-color:rgba(0,245,160,.4);font-weight:800">✅ Activo</span>` : `<span class="pill" style="font-size:.65rem;background:rgba(239,68,68,.18);color:#f87171;border-color:rgba(239,68,68,.4);font-weight:800">Pendiente</span>`}
               </div>
-              ${mail ? `<button type="button" class="g" data-clean-copy="${esc(mail)}" style="padding:4px 10px;font-size:.74rem">📋 Copiar</button>` : ''}
-            </div>
-
-            <div style="display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 12px">
-              <div>
-                <div class="mut" style="font-size:.68rem">🔑 CONTRASEÑA / CLAVE</div>
-                <code style="font-size:.9rem;color:#fde047;font-weight:700">${esc(pass || '—')}</code>
+              <div style="display:flex;gap:8px;align-items:center">
+                <input type="text" id="inpApkPinVal" value="${esc(pin || '')}" placeholder="Ingresa el PIN / Código generado en la URL externa..." style="flex:1;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.2);color:#00f5a0;font-family:monospace;font-size:1.05rem;font-weight:800;padding:8px 12px;border-radius:8px">
+                <button type="button" class="g" id="btnSaveApkPin" style="padding:8px 14px;font-weight:800;background:rgba(0,245,160,.2);color:#00f5a0;border-color:rgba(0,245,160,.4)">💾 Guardar PIN</button>
               </div>
-              ${pass ? `<button type="button" class="g" data-clean-copy="${esc(pass)}" style="padding:4px 10px;font-size:.74rem">📋 Copiar</button>` : ''}
+              <div style="font-size:.7rem;color:#94a3b8;margin-top:6px;line-height:1.3">
+                ℹ️ Esta suscripción APK no contempla correo, contraseña ni perfil. Solo requiere este Código de Activación generado en la interfaz externa del proveedor.
+              </div>
             </div>
-
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-              <div style="background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 12px">
-                <div class="mut" style="font-size:.68rem">👤 PERFIL ASIGNADO</div>
-                <b style="font-size:.9rem;color:#ecf6ff">${esc(perf || '—')}</b>
+          ` : `
+            <!-- Credenciales directas con botones de copiar -->
+            <div style="display:grid;gap:8px;margin-bottom:16px">
+              <div style="display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 12px">
+                <div>
+                  <div class="mut" style="font-size:.68rem">✉️ CORREO / CUENTA MADRE</div>
+                  <code style="font-size:.9rem;color:#38bdf8;font-weight:700">${esc(mail || '—')}</code>
+                </div>
+                ${mail ? `<button type="button" class="g" data-clean-copy="${esc(mail)}" style="padding:4px 10px;font-size:.74rem">📋 Copiar</button>` : ''}
               </div>
 
               <div style="display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 12px">
                 <div>
-                  <div class="mut" style="font-size:.68rem">🔒 PIN DE ACCESO</div>
-                  <code style="font-size:.9rem;color:#00f5a0;font-weight:700">${esc(pin || 'Sin PIN')}</code>
+                  <div class="mut" style="font-size:.68rem">🔑 CONTRASEÑA / CLAVE</div>
+                  <code style="font-size:.9rem;color:#fde047;font-weight:700">${esc(pass || '—')}</code>
                 </div>
-                ${pin && pin !== 'Sin PIN' ? `<button type="button" class="g" data-clean-copy="${esc(pin)}" style="padding:4px 8px;font-size:.72rem">📋</button>` : ''}
+                ${pass ? `<button type="button" class="g" data-clean-copy="${esc(pass)}" style="padding:4px 10px;font-size:.74rem">📋 Copiar</button>` : ''}
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <div style="background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 12px">
+                  <div class="mut" style="font-size:.68rem">👤 PERFIL ASIGNADO</div>
+                  <b style="font-size:.9rem;color:#ecf6ff">${esc(perf || '—')}</b>
+                </div>
+
+                <div style="display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 12px">
+                  <div>
+                    <div class="mut" style="font-size:.68rem">🔒 PIN DE ACCESO</div>
+                    <code style="font-size:.9rem;color:#00f5a0;font-weight:700">${esc(pin || 'Sin PIN')}</code>
+                  </div>
+                  ${pin && pin !== 'Sin PIN' ? `<button type="button" class="g" data-clean-copy="${esc(pin)}" style="padding:4px 8px;font-size:.72rem">📋</button>` : ''}
+                </div>
               </div>
             </div>
-          </div>
+          `}
 
           <!-- Plantilla formateada para el cliente -->
           <div style="margin-bottom:16px">
@@ -2134,6 +2165,32 @@ const EXTRA = {
         `;
 
         if (window.setupCleanCopy) window.setupCleanCopy($('#dlgBody'));
+
+        const btnSaveApk = $('#dlgBody').querySelector('#btnSaveApkPin');
+        if (btnSaveApk) {
+          btnSaveApk.onclick = async () => {
+            const val = $('#dlgBody').querySelector('#inpApkPinVal')?.value?.trim();
+            if (!val) {
+              alert('Ingresa el Código de Activación / PIN para guardar.');
+              return;
+            }
+            btnSaveApk.disabled = true;
+            btnSaveApk.textContent = '⏳ Guardando...';
+            try {
+              const { error: saveErr } = await sb.rpc('admin_set_order_apk_pin', { p_order_id: ordId, p_pin: val });
+              if (saveErr) throw saveErr;
+              toast('✅ Código de Activación / PIN guardado con éxito');
+              if (credsMap[ordId]) credsMap[ordId].pin = val;
+              if (ord.datos_recarga) ord.datos_recarga.pin = val;
+              render(false);
+              btn.click();
+            } catch(err) {
+              alert('Error guardando PIN: ' + err.message);
+              btnSaveApk.disabled = false;
+              btnSaveApk.textContent = '💾 Guardar PIN';
+            }
+          };
+        }
 
         const btnSendWa = $('#dlgBody').querySelector('#btnDlgSendCredsWa');
         if (btnSendWa) {

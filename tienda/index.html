@@ -8191,22 +8191,25 @@ async function portal(){
       <table>
         <tr><th>Servicio</th><th>Correo</th><th>Clave</th><th>Perfil</th><th>PIN</th><th>Vence</th><th>Acciones</th></tr>
         ${(cr.data||[]).map(x => {
-          const rawText = formatMessageTemplate('datos_limpios_revendedor', {
-            servicio: x.servicio,
-            correo: x.correo,
-            clave: x.clave,
-            perfil: x.perfil || 'Perfil 1',
-            pin: x.pin || 'Sin PIN',
-            vence: x.vence || '30 días',
-            vendedor: S.me?.nombre || S.user?.user_metadata?.full_name || 'Revendedor Autorizado'
-          });
+          const isApk = (x.servicio || '').toUpperCase().includes('APK') || (!x.correo && !x.clave);
+          const rawText = isApk
+            ? `*${x.servicio}*\n🔑 PIN / Código de Activación: ${x.pin || 'Pendiente'}\n⏳ Vence: ${x.vence || '30 días'}\n🏪 Vendedor: ${S.me?.nombre || S.user?.user_metadata?.full_name || 'Revendedor Autorizado'}\n\n⚠️ Ingresa tu código de activación en la aplicación para disfrutar de tu contenido.`
+            : formatMessageTemplate('datos_limpios_revendedor', {
+                servicio: x.servicio,
+                correo: x.correo,
+                clave: x.clave,
+                perfil: x.perfil || 'Perfil 1',
+                pin: x.pin || 'Sin PIN',
+                vence: x.vence || '30 días',
+                vendedor: S.me?.nombre || S.user?.user_metadata?.full_name || 'Revendedor Autorizado'
+              });
           return `
             <tr>
               <td><b>${esc(x.servicio)}</b></td>
-              <td>${esc(x.correo)}</td>
-              <td><code>${esc(x.clave)}</code></td>
-              <td>${esc(x.perfil || '—')}</td>
-              <td><code>${esc(x.pin || '—')}</code></td>
+              <td>${isApk ? '<span class="mut" style="font-size:.7rem">N/A (APK)</span>' : esc(x.correo)}</td>
+              <td>${isApk ? '<span class="mut" style="font-size:.7rem">N/A</span>' : `<code>${esc(x.clave)}</code>`}</td>
+              <td>${isApk ? '<span class="mut" style="font-size:.7rem">Dispositivo</span>' : esc(x.perfil || '—')}</td>
+              <td><code style="${isApk ? 'color:#00f5a0;font-weight:800;font-size:.85rem' : ''}">${esc(x.pin || '—')}</code></td>
               <td>${esc(x.vence || '—')}</td>
               <td>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
