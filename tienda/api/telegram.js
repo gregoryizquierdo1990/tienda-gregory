@@ -1,9 +1,18 @@
 // Webhook de Telegram interactivo y automatizado para @agenteramses_bot
 // Vinculado a la tienda de Emprendimiento Gregory Izquierdo
 import { sbRest, getSecret, U, K } from './_lib.js';
+import { askGemini } from './_gemini.js';
 
 const GREETING_BASE = 'Hola Mi nombre es Ramses Asistente y Orquestador de Emprendimiento Gregory Izquierdo, ¿en qué puedo ayudarte?';
 const RAMSES_DEFAULT_TOKEN = '9010437688:AAGJ6VaBNo_vls_zdgw4QA-Ol6Tce6D3mQY';
+
+// Teclado interactivo exclusivo para Gregory (Dueño & Administrador General)
+const ADMIN_KEYBOARD = [
+  [{ text: '📊 Resumen General' }, { text: '💱 Tasa BCV Actual' }],
+  [{ text: '📦 Stock en Inventario' }, { text: '👥 Deudas Revendedores' }],
+  [{ text: '📋 Vencimientos Próximos' }, { text: '💳 Métodos de Pago' }],
+  [{ text: '💬 Charlar con Ramses (IA)' }]
+];
 
 // Teclado interactivo para Clientes finales (Bot Público)
 const CLIENT_KEYBOARD = [
@@ -23,7 +32,8 @@ const RESELLER_KEYBOARD = [
   [{ text: '🚪 Cerrar Sesión' }]
 ];
 
-function getCustomerKeyboard(cust) {
+function getCustomerKeyboard(cust, isAdmin = false) {
+  if (isAdmin) return ADMIN_KEYBOARD;
   return cust?.es_revendedor === true ? RESELLER_KEYBOARD : CLIENT_KEYBOARD;
 }
 
@@ -151,12 +161,31 @@ export default async function handler(req, res) {
 
   try {
 
+  const isAdmin = String(chatId) === '1252102820';
+
   // 1. Obtener o resolver la sesión actual del chat
   let sessions = await sbRest(`telegram_sessions?chat_id=eq.${chatId}&limit=1`);
   let session = sessions?.[0] || null;
 
-  // Si no hay sesión en tabla telegram_sessions, buscar si el cliente ya tenía su telegram_chat_id vinculado
-  if (!session) {
+  if (isAdmin) {
+    if (!session || session.step !== 'authenticated') {
+      const adminSession = {
+        chat_id: chatId,
+        telegram_user_id: fromId,
+        telegram_username: username,
+        customer_id: null,
+        step: 'authenticated',
+        ai_history: session?.ai_history || [],
+        updated_at: new Date().toISOString()
+      };
+      await sbRest('telegram_sessions', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify(adminSession)
+      }).catch(() => {});
+      session = adminSession;
+    }
+  } else if (!session) {
     const custByChat = await sbRest(`customers?telegram_chat_id=eq.${chatId}&limit=1`);
     if (custByChat?.[0]) {
       const newSession = {
@@ -165,6 +194,7 @@ export default async function handler(req, res) {
         telegram_username: username,
         customer_id: custByChat[0].id,
         step: 'authenticated',
+        ai_history: [],
         updated_at: new Date().toISOString()
       };
       await sbRest('telegram_sessions', {
@@ -220,6 +250,14 @@ export default async function handler(req, res) {
 
   // 3. Manejo del comando /start
   if (lowerText === '/start' || lowerText.startsWith('/start ')) {
+    if (isAdmin) {
+      const welcomeAdmin = `👑 <b>¡Hola Gregory!</b>\n` +
+        `Soy <b>Ramses</b>, tu Asistente Ejecutivo e Inteligencia de Negocio en tiempo real.\n\n` +
+        `Estoy conectado a la base de datos de tu tienda. Puedes usar los botones de acceso rápido o <b>escribirme cualquier pregunta o instrucción en lenguaje normal</b> (sobre stock disponible, precios, cuentas madre, deudas de revendedores o pedirme redactar mensajes).\n\n` +
+        `¿En qué te colaboro hoy?`;
+      await sendTelegram(token, chatId, welcomeAdmin, ADMIN_KEYBOARD);
+      return res.status(200).end();
+    }
     if (session?.customer_id && session?.step === 'authenticated') {
       const cust = (await sbRest(`customers?id=eq.${session.customer_id}&limit=1`))?.[0];
       if (cust) {
@@ -492,20 +530,31 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  // 9. CLIENTE / REVENDEDOR AUTENTICADO: Consultas personalizadas
-  const customerId = session.customer_id;
-  const cust = (await sbRest(`customers?id=eq.${customerId}&limit=1`))?.[0];
-  if (!cust) {
-    await sbRest(`telegram_sessions?chat_id=eq.${chatId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ step: 'unauthenticated', customer_id: null })
-    });
-    await sendTelegram(token, chatId, '⚠️ No se encontró la sesión del cliente. Por favor escribe /start para iniciar sesión.');
-    return res.status(200).end();
+  // 9. CLIENTE / REVENDEDOR AUTENTICADO O ADMINISTRADOR GENERAL
+  let cust = null;
+  let isReseller = false;
+
+  if (isAdmin) {
+    cust = {
+      nombre: 'Gregory Izquierdo',
+      email: 'gregoryizquierdo1990@gmail.com',
+      es_revendedor: false
+    };
+  } else {
+    const customerId = session?.customer_id;
+    cust = (await sbRest(`customers?id=eq.${customerId}&limit=1`))?.[0];
+    if (!cust) {
+      await sbRest(`telegram_sessions?chat_id=eq.${chatId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ step: 'unauthenticated', customer_id: null })
+      });
+      await sendTelegram(token, chatId, '⚠️ No se encontró la sesión del cliente. Por favor escribe /start para iniciar sesión.');
+      return res.status(200).end();
+    }
+    isReseller = cust.es_revendedor === true;
   }
 
-  const isReseller = cust.es_revendedor === true;
-  const userKeyboard = getCustomerKeyboard(cust);
+  const userKeyboard = getCustomerKeyboard(cust, isAdmin);
 
   // =========================================================================
   // SECCIÓN REVENDEDOR 1: 👥 Mis Clientes & Suscripciones
@@ -945,7 +994,59 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  // Fallback amigable adaptado según el rol
+  if (lowerText.includes('charlar con ramses') || lowerText.includes('preguntar a ramses')) {
+    const chatPromptMsg = `💬 <b>Modo Conversación Fluida con Ramses</b> 🤖\n\n` +
+      `¡Hola Gregory! Puedes escribirme con total libertad cualquier duda, consulta o instrucción directamente aquí en el chat.\n\n` +
+      `<b>Ejemplos de lo que puedes consultarme:</b>\n` +
+      `• <i>"¿Cuántas pantallas de Disney nos quedan disponibles?"</i>\n` +
+      `• <i>"¿Cuánto me debe Pablo González y cuántas cuotas tiene?"</i>\n` +
+      `• <i>"Redáctame un recordatorio amable para cobrar una cuota por WhatsApp"</i>\n` +
+      `• <i>"¿Qué precio mayorista tiene Paramount en Bolívares a la tasa de hoy?"</i>\n\n` +
+      `¡Escribe tu mensaje y te responderé con datos actualizados de la tienda! ⭐`;
+    await sendTelegram(token, chatId, chatPromptMsg, userKeyboard);
+    return res.status(200).end();
+  }
+
+  // =========================================================================
+  // CONVERSACIÓN INTELIGENTE CON IA (GEMINI)
+  // =========================================================================
+  try {
+    await fetch(`https://api.telegram.org/bot${token}/sendChatAction`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, action: 'typing' })
+    }).catch(() => {});
+
+    const userType = isAdmin ? 'admin' : (isReseller ? 'reseller' : 'customer');
+    const userName = isAdmin ? 'Gregory' : (cust?.nombre || 'Cliente');
+
+    const replyAi = await askGemini({
+      prompt: rawText,
+      history: session?.ai_history || [],
+      userType,
+      userName
+    });
+
+    if (replyAi && replyAi.trim()) {
+      const newHistory = [
+        ...(session?.ai_history || []).slice(-6),
+        { role: 'user', parts: [{ text: rawText }] },
+        { role: 'model', parts: [{ text: replyAi }] }
+      ];
+
+      await sbRest(`telegram_sessions?chat_id=eq.${chatId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ ai_history: newHistory, updated_at: new Date().toISOString() })
+      }).catch(() => {});
+
+      await sendTelegram(token, chatId, replyAi, userKeyboard);
+      return res.status(200).end();
+    }
+  } catch (errAi) {
+    console.error('Error al responder con Gemini en Telegram:', errAi);
+  }
+
+  // Fallback amigable adaptado según el rol si la IA no estuviese disponible
   const fallbackMsg = isReseller
     ? `🤖 <b>Ramses:</b> Hola <b>${escHtml(cust.nombre)}</b> (Revendedor Autorizado).\n\n` +
       `Usa los botones del menú inferior para gestionar tu negocio:\n` +
@@ -955,14 +1056,16 @@ export default async function handler(req, res) {
       `• 💰 <b>Mi Saldo Zeny</b>: Balance disponible.\n` +
       `• 💵 <b>Tasa BCV Oficial</b>: Tasa del día.\n` +
       `• 💳 <b>Métodos de Pago</b>: Cuentas BDV, BNC y Binance.`
-    : `🤖 <b>Ramses:</b> Hola <b>${escHtml(cust.nombre)}</b>, ¿en qué puedo ayudarte?\n\n` +
-      `Usa los botones del menú inferior para consultar al instante:\n` +
-      `• 📦 <b>Mis Servicios Activos</b>: Ver credenciales, perfiles y PINs.\n` +
-      `• 💰 <b>Mi Saldo Zeny</b>: Consultar saldo en USD y Bolívares.\n` +
-      `• 📅 <b>Mis Cuotas Pendientes</b>: Consulta fechas y montos.\n` +
-      `• 💳 <b>Mi Límite Financiamiento</b>: Ver saldo a crédito.\n` +
-      `• 💵 <b>Tasa BCV Oficial</b>: Tasa del día.\n` +
-      `• 💳 <b>Métodos de Pago</b>: Cuentas bancarias para transferir.`;
+    : (isAdmin
+      ? `🤖 <b>Ramses:</b> Hola <b>Gregory</b>, ¿en qué te puedo colaborar hoy? Puedes escribirme cualquier pregunta directamente o usar los botones del menú inferior.`
+      : `🤖 <b>Ramses:</b> Hola <b>${escHtml(cust?.nombre || 'Cliente')}</b>, ¿en qué puedo ayudarte?\n\n` +
+        `Usa los botones del menú inferior para consultar al instante:\n` +
+        `• 📦 <b>Mis Servicios Activos</b>: Ver credenciales, perfiles y PINs.\n` +
+        `• 💰 <b>Mi Saldo Zeny</b>: Consultar saldo en USD y Bolívares.\n` +
+        `• 📅 <b>Mis Cuotas Pendientes</b>: Consulta fechas y montos.\n` +
+        `• 💳 <b>Mi Límite Financiamiento</b>: Ver saldo a crédito.\n` +
+        `• 💵 <b>Tasa BCV Oficial</b>: Tasa del día.\n` +
+        `• 💳 <b>Métodos de Pago</b>: Cuentas bancarias para transferir.`);
 
   await sendTelegram(token, chatId, fallbackMsg, userKeyboard);
   return res.status(200).end();
