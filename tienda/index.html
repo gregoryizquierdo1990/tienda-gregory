@@ -8240,8 +8240,10 @@ async function portal(){
           const d = x.datos_recarga || {};
           let info = '';
           const servVal = d.texto_activacion || d.datos_activacion || d.correo_activacion;
+          const pinVal = d.pin || d.codigo_activacion;
           if(d.player_id) info = `<div style="font-size:.74rem;color:#38bdf8;margin-top:2px">🎮 ID: <b>${esc(d.player_id)}</b>${d.servidor ? ' ('+esc(d.servidor)+')' : ''}${d.nickname ? ' ['+esc(d.nickname)+']' : ''}</div>`;
           else if(d.telefono) info = `<div style="font-size:.74rem;color:#38bdf8;margin-top:2px">📱 ${esc(d.operadora||'Línea')}: <b>${esc(d.telefono)}</b></div>`;
+          else if(pinVal) info = `<div style="font-size:.74rem;color:#00f5a0;margin-top:2px">🔑 PIN / Código: <b style="font-family:monospace">${esc(pinVal)}</b></div>`;
           else if(servVal) info = `<div style="font-size:.74rem;color:#c084fc;margin-top:2px">📝 Datos para activación: <b>${esc(servVal)}</b></div>`;
           
           const stLabel = x.estado === 'pendiente' 
@@ -9174,9 +9176,10 @@ const cell=(r,c)=>{const v=r[c]; if(typeof v==='string'&&v.startsWith('enc:')) r
   if(c==='datos_recarga'){
     const d=r.datos_recarga;
     const servVal = d ? (d.texto_activacion || d.datos_activacion || d.correo_activacion) : null;
-    if(!d||(!d.player_id&&!d.telefono&&!d.operadora&&!servVal)) return '<span class="mut">—</span>';
-    const info=d.player_id?`🎮 ID: ${d.player_id}${d.servidor?' ('+d.servidor+')':''}${d.nickname?' ['+d.nickname+']':''}`:(d.telefono?`📱 ${d.operadora||''}: ${d.telefono||''}`:`📝 Dato: ${servVal}`);
-    const copyVal=d.player_id||d.telefono||servVal||'';
+    const pinVal = d ? (d.pin || d.codigo_activacion) : null;
+    if(!d||(!d.player_id&&!d.telefono&&!d.operadora&&!servVal&&!pinVal)) return '<span class="mut">—</span>';
+    const info=d.player_id?`🎮 ID: ${d.player_id}${d.servidor?' ('+d.servidor+')':''}${d.nickname?' ['+d.nickname+']':''}`:(d.telefono?`📱 ${d.operadora||''}: ${d.telefono||''}`:(pinVal?`🔑 PIN: ${pinVal}`:`📝 Dato: ${servVal}`));
+    const copyVal=d.player_id||d.telefono||pinVal||servVal||'';
     return `<div style="display:flex;align-items:center;gap:6px;font-size:.78rem"><b style="word-break:break-word">${esc(info)}</b><button type="button" class="g" style="padding:2px 6px;font-size:.7rem;flex-shrink:0" data-clean-copy="${esc(copyVal)}" title="Copiar dato de activación">📋</button></div>`;
   }
   if(['order_id','from_profile','to_profile'].includes(c)) return esc(String(v||'').slice(0,8)); if(c==='mother_id') return esc(r.mother_accounts?(r.mother_accounts.plataforma+' · '+r.mother_accounts.correo):'');
