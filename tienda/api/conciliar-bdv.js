@@ -338,10 +338,10 @@ export default async function handler(req, res) {
 
       const resultados = [];
 
-      // 1. Obtener cuentas madre safard334@mirai.re y birgulbgck_tr@maxfullmovi.com
-      const mothers = await sbRest('mother_accounts?correo=in.(safard334@mirai.re,birgulbgck_tr@maxfullmovi.com)&select=id,plataforma,correo') || [];
-      const mSafard = mothers.find(m => (m.correo || '').toLowerCase() === 'safard334@mirai.re');
-      const mBirgul = mothers.find(m => (m.correo || '').toLowerCase() === 'birgulbgck_tr@maxfullmovi.com');
+      // 1. Obtener cuentas madre con filtro flexible
+      const mothers = await sbRest('mother_accounts?or=(correo.ilike.*safard*,correo.ilike.*birgul*,plataforma.ilike.*paramount*)&select=id,plataforma,correo') || [];
+      const mSafard = mothers.find(m => (m.correo || '').toLowerCase().includes('safard'));
+      const mBirgul = mothers.find(m => (m.correo || '').toLowerCase().includes('birgul'));
 
       const motherIds = mothers.map(m => m.id);
       if (motherIds.length) {
@@ -409,7 +409,7 @@ export default async function handler(req, res) {
             resultados.push({
               profile_id: p.id,
               perfil: p.nombre_perfil,
-              cuenta_madre: p.mother_id === mSafard?.id ? 'safard334@mirai.re (Paramount+)' : 'birgulbgck_tr@maxfullmovi.com (Netflix)',
+              cuenta_madre: p.mother_id === mSafard?.id ? `safard334@mirai.re (Paramount+)` : `birgulbgck_tr@maxfullmovi.com (Netflix)`,
               cliente_anterior: p.cliente_final || 'Sin nombre',
               motivo,
               estado_nuevo: 'disponible'
@@ -429,8 +429,49 @@ export default async function handler(req, res) {
 
       return res.status(200).json({
         ok: true,
+        mothers_found: mothers.map(m => ({ id: m.id, correo: m.correo, plat: m.plataforma })),
         liberados: resultados.length,
         perfiles: resultados
+      });
+    }
+
+    // ACCIÓN ADMINISTRATIVA: Verificar renovación de Armando / Nelson Bustamante
+    if (body.action === 'verificar_armando_nelson') {
+      const incomingToken = body.secret_token || body.token || (req.headers.authorization || '').replace('Bearer ', '').trim() || req.query?.secret_token;
+      const expectedSecret = await getSecret('bdv_webhook_secret') || 'gregory_bdv_secure_2026';
+      if (incomingToken !== expectedSecret) {
+        return res.status(403).json({ error: 'Acceso no autorizado' });
+      }
+
+      // 1. Buscar a Nelson Bustamante
+      const nelson = await sbRest('customers?nombre=ilike.*Nelson*Bustamante*&select=id,nombre,telefono,email,zeny_balance') || [];
+      const nelsonId = nelson[0]?.id;
+
+      // 2. Buscar movimientos Zeny de Nelson o de hoy
+      const zenyMovs = await sbRest('zeny_ledger?order=created_at.desc&limit=10&select=id,customer_id,tipo,monto,referencia,estado,created_at,customers(nombre)') || [];
+
+      // 3. Buscar perfil de Armando en Disney (gotimotthy675@sclubint.com)
+      const disneyMothers = await sbRest('mother_accounts?correo=ilike.*gotimotthy*&select=id,correo,plataforma') || [];
+      const dMothId = disneyMothers[0]?.id;
+      let armandoProfile = null;
+      if (dMothId) {
+        const pList = await sbRest(`profiles_inventory?mother_id=eq.${dMothId}&select=id,nombre_perfil,pin,estado,inicia,vence,cliente_final,assigned_customer_id,vendedor`) || [];
+        armandoProfile = pList.find(p => (p.cliente_final || '').toLowerCase().includes('armando') || (p.nombre_perfil || '').toLowerCase().includes('armando'));
+      }
+
+      // 4. Buscar órdenes recientes de Nelson o de Armando
+      let ordersNelson = [];
+      if (nelsonId) {
+        ordersNelson = await sbRest(`orders?customer_id=eq.${nelsonId}&order=created_at.desc&limit=5&select=id,referencia,total_usd,zeny_aplicado,estado,created_at,vence,products(nombre),profiles_inventory(nombre_perfil,cliente_final)`) || [];
+      }
+
+      return res.status(200).json({
+        ok: true,
+        nelson: nelson[0] || null,
+        disney_mother: disneyMothers[0] || null,
+        armando_profile: armandoProfile,
+        orders_nelson: ordersNelson,
+        recent_zeny: zenyMovs
       });
     }
 
