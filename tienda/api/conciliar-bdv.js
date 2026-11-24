@@ -338,83 +338,86 @@ export default async function handler(req, res) {
 
       const resultados = [];
 
-      // 1. Obtener cuentas madre con filtro flexible
-      const mothers = await sbRest('mother_accounts?or=(correo.ilike.*safard*,correo.ilike.*birgul*,plataforma.ilike.*paramount*)&select=id,plataforma,correo') || [];
-      const mSafard = mothers.find(m => (m.correo || '').toLowerCase().includes('safard'));
-      const mBirgul = mothers.find(m => (m.correo || '').toLowerCase().includes('birgul'));
+      // 1. Obtener todas las cuentas madre para filtrar con seguridad en memoria
+      const allMothers = await sbRest('mother_accounts?select=id,plataforma,correo&limit=300') || [];
+      const mSafardList = allMothers.filter(m => /safard|paramount/i.test(m.correo || '') || /paramount/i.test(m.plataforma || ''));
+      const mBirgulList = allMothers.filter(m => /birgul/i.test(m.correo || ''));
 
-      const motherIds = mothers.map(m => m.id);
-      if (motherIds.length) {
-        const perfiles = await sbRest(`profiles_inventory?mother_id=in.(${motherIds.join(',')})&select=id,mother_id,nombre_perfil,pin,estado,inicia,vence,cliente_final,vendedor`) || [];
+      // Buscar perfiles de Paramount específicamente (safard334@mirai.re o por nombre de cliente)
+      const targetMotherIds = mSafardList.map(m => m.id);
+      let candidateProfiles = [];
 
-        for (const p of perfiles) {
-          let liberar = false;
-          let motivo = '';
+      if (targetMotherIds.length) {
+        const pList = await sbRest(`profiles_inventory?mother_id=in.(${targetMotherIds.join(',')})&select=id,mother_id,nombre_perfil,pin,estado,inicia,vence,cliente_final,vendedor`) || [];
+        candidateProfiles.push(...pList);
+      }
 
-          // Caso Paramount: safard334@mirai.re (Perfiles 4 y 5)
-          if (mSafard && p.mother_id === mSafard.id) {
-            const nom = (p.nombre_perfil || '').toLowerCase();
-            const cli = (p.cliente_final || '').toLowerCase();
-            if (nom.includes('5') || cli.includes('carlos') || cli.includes('leon')) {
-              liberar = true;
-              motivo = 'Paramount+ Perfil 5 (Carlos León) - No renueva, liberado para venta';
-            } else if (nom.includes('4') || cli.includes('gepe')) {
-              liberar = true;
-              motivo = 'Paramount+ Perfil 4 (Gepeto) - No continúa con el servicio, liberado para venta';
-            }
+      // Si por alguna razón la cuenta madre no coincidió, buscar también por nombre de cliente
+      const fallbackProfiles = await sbRest('profiles_inventory?select=id,mother_id,nombre_perfil,pin,estado,inicia,vence,cliente_final,vendedor&limit=1000') || [];
+      for (const fp of fallbackProfiles) {
+        const cli = (fp.cliente_final || '').toLowerCase();
+        const nom = (fp.nombre_perfil || '').toLowerCase();
+        if ((cli.includes('carlos') && cli.includes('leon')) || cli.includes('gepe') || nom.includes('gepe')) {
+          if (!candidateProfiles.some(cp => cp.id === fp.id)) {
+            candidateProfiles.push(fp);
           }
+        }
+      }
 
-          // Caso Netflix: birgulbgck_tr@maxfullmovi.com (Perfiles 3 y 5)
-          if (mBirgul && p.mother_id === mBirgul.id) {
-            const nom = (p.nombre_perfil || '').toLowerCase();
-            if (nom.includes('3')) {
-              liberar = true;
-              motivo = 'Netflix Perfil 3 - No renueva, liberado para venta';
-            } else if (nom.includes('5')) {
-              liberar = true;
-              motivo = 'Netflix Perfil 5 - No renovó, liberado para venta';
-            }
-          }
+      for (const p of candidateProfiles) {
+        const nom = (p.nombre_perfil || '').toLowerCase();
+        const cli = (p.cliente_final || '').toLowerCase();
+        const motherAcc = allMothers.find(m => m.id === p.mother_id);
 
-          if (liberar) {
-            // Actualizar profiles_inventory a estado 'disponible'
-            await sbRest(`profiles_inventory?id=eq.${p.id}`, {
-              method: 'PATCH',
-              body: JSON.stringify({
-                estado: 'disponible',
-                inicia: null,
-                vence: null,
-                assigned_customer_id: null,
-                cliente_final: null,
-                cliente_telefono: null,
-                vendedor_id: null,
-                vendedor: null,
-                no_renueva: false,
-                no_renueva_reportado_at: null,
-                no_renueva_motivo: null,
-                no_renueva_por: null
-              })
-            });
+        let liberar = false;
+        let motivo = '';
 
-            // Actualizar órdenes activas vinculadas para cerrarlas
-            await sbRest(`orders?profile_id=eq.${p.id}&estado=in.(entregado,pagado)`, {
-              method: 'PATCH',
-              body: JSON.stringify({
-                estado: 'vencido',
-                no_renueva: true,
-                no_renueva_motivo: motivo
-              })
-            }).catch(() => {});
+        if (nom.includes('5') || (cli.includes('carlos') && cli.includes('leon'))) {
+          liberar = true;
+          motivo = 'Paramount+ Perfil 5 (Carlos León) - No renueva, liberado para venta';
+        } else if (nom.includes('4') || cli.includes('gepe')) {
+          liberar = true;
+          motivo = 'Paramount+ Perfil 4 (Gepeto) - No continúa con el servicio, liberado para venta';
+        }
 
-            resultados.push({
-              profile_id: p.id,
-              perfil: p.nombre_perfil,
-              cuenta_madre: p.mother_id === mSafard?.id ? `safard334@mirai.re (Paramount+)` : `birgulbgck_tr@maxfullmovi.com (Netflix)`,
-              cliente_anterior: p.cliente_final || 'Sin nombre',
-              motivo,
-              estado_nuevo: 'disponible'
-            });
-          }
+        if (liberar) {
+          // Liberar perfil en profiles_inventory
+          await sbRest(`profiles_inventory?id=eq.${p.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              estado: 'disponible',
+              inicia: null,
+              vence: null,
+              assigned_customer_id: null,
+              cliente_final: null,
+              cliente_telefono: null,
+              vendedor_id: null,
+              vendedor: null,
+              no_renueva: false,
+              no_renueva_reportado_at: null,
+              no_renueva_motivo: null,
+              no_renueva_por: null
+            })
+          });
+
+          // Actualizar órdenes activas vinculadas para cerrarlas
+          await sbRest(`orders?profile_id=eq.${p.id}&estado=in.(entregado,pagado)`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              estado: 'vencido',
+              no_renueva: true,
+              no_renueva_motivo: motivo
+            })
+          }).catch(() => {});
+
+          resultados.push({
+            profile_id: p.id,
+            perfil: p.nombre_perfil,
+            cuenta_madre: motherAcc ? `${motherAcc.correo} (${motherAcc.plataforma})` : 'Paramount+',
+            cliente_anterior: p.cliente_final || 'Sin nombre',
+            motivo,
+            estado_nuevo: 'disponible'
+          });
         }
       }
 
@@ -429,7 +432,8 @@ export default async function handler(req, res) {
 
       return res.status(200).json({
         ok: true,
-        mothers_found: mothers.map(m => ({ id: m.id, correo: m.correo, plat: m.plataforma })),
+        mothers_paramount: mSafardList,
+        mothers_netflix: mBirgulList,
         liberados: resultados.length,
         perfiles: resultados
       });
