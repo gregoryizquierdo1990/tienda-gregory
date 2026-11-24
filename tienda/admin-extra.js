@@ -1630,7 +1630,7 @@ const EXTRA = {
                             ${(o.datos_recarga?.pin || o.datos_recarga?.codigo_activacion) ? `<button type="button" class="g" style="padding:0 4px;font-size:.62rem;border-radius:4px" data-clean-copy="${esc(o.datos_recarga?.pin || o.datos_recarga?.codigo_activacion)}" title="Copiar PIN">📋</button>` : ''}
                           </div>
                         </div>
-                      ` : ((o.profile_id || motherMail || profName) ? `
+                      ` : (o.profile_id || motherMail || profName) ? `
                         <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:6px 8px;margin-top:5px;font-size:.72rem;line-height:1.35">
                           ${motherMail ? `
                             <div style="display:flex;align-items:center;gap:4px;color:#f8fafc;word-break:break-all">
