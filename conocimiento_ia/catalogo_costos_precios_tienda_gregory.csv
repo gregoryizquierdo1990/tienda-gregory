@@ -1,0 +1,80 @@
+﻿Categoria,Producto,Tipo,Costo_USDT,Costo_Anterior_USD,Nuevo_Costo_USD,Costo_Bs_Real,PVP_USD,Ganancia_PVP_USD,Margen_PVP_Pct,Precio_Revendedor_USD,Ganancia_Revendedor_USD,Margen_Revendedor_Pct,Precio_Binance_USD,Ganancia_Binance_USD
+Packs por Lote (3 Cuentas),3 CUENTAS CRUNCHYROOL 30 DIAS,cuenta_completa,4.47,5.36,5.59,5142.29,14.31,8.72,60.9,11.29,5.7,50.5,9.42,4.95
+Packs por Lote (3 Cuentas),3 CUENTAS MAX 30 DIAS,cuenta_completa,5.97,7.16,7.47,6867.89,18.41,10.94,59.4,14.64,7.17,49.0,12.21,6.24
+Packs por Lote (3 Cuentas),3 CUENTAS PARAMOUNT 30 DIAS,cuenta_completa,9.0,10.79,11.26,10353.6,18.61,7.35,39.5,16.08,4.82,30.0,13.41,4.41
+Packs por Lote (3 Cuentas),3 CUENTAS PRIME 30 DIAS,cuenta_completa,8.97,10.76,11.22,10319.09,18.62,7.4,39.7,16.14,4.92,30.5,13.46,4.49
+Packs por Lote (3 Cuentas),3 CUENTAS VIX 30 DIAS,cuenta_completa,1.5,1.8,1.88,1725.6,10.1,8.22,81.4,7.1,5.22,73.5,5.92,4.42
+Cuentas Completas,CRUNCHYROLL CTA COMPLETA 30 DIAS,cuenta_completa,1.49,1.79,1.86,1714.1,7.1,5.24,73.8,5.1,3.24,63.5,4.25,2.76
+Cuentas Completas,DEEZER  CTA C 30 DIAS,cuenta_completa,1.4,1.68,1.75,1610.56,3.09,1.34,43.4,2.59,0.84,32.4,2.16,0.76
+Cuentas Completas,DISNEY PREMIUM CTA C 30 DIAS,cuenta_completa,7.0,8.39,8.75,8052.8,11.98,3.23,27.0,10.67,1.92,18.0,8.9,1.9
+Cuentas Completas,EMBY CTA C 30 DIAS,cuenta_completa,2.5,3.0,3.13,2876.0,5.17,2.04,39.5,4.36,1.23,28.2,3.63,1.13
+Cuentas Completas,FLUJOTV CTA C 180+30  DIAS,cuenta_completa,18.0,21.58,22.51,20707.2,51.24,28.73,56.1,41.17,18.66,45.3,34.34,16.34
+Cuentas Completas,FLUJOTV CTA C 30 DIAS,cuenta_completa,3.0,3.6,3.75,3451.2,9.21,5.46,59.3,7.15,3.4,47.6,5.96,2.96
+Cuentas Completas,FLUJOTV CTA C 365+60 DIAS,cuenta_completa,36.0,43.17,45.02,41414.4,102.47,57.45,56.1,82.34,37.32,45.3,68.67,32.67
+Cuentas Completas,JELLYFIN CTA C 30 DIAS,cuenta_completa,2.5,3.0,3.13,2876.0,5.17,2.04,39.5,4.36,1.23,28.2,3.63,1.13
+Cuentas Completas,MAX CTA C ALQUILER  30 DIAS,cuenta_completa,1.99,2.39,2.49,2289.3,8.0,5.51,68.9,5.53,3.04,55.0,4.61,2.62
+Cuentas Completas,MAX CUENTA COMPLETA 30 DIAS,cuenta_completa,3.0,3.6,3.75,3451.2,8.0,4.25,53.1,5.89,2.14,36.3,4.91,1.91
+Cuentas Completas,NETFLIX CUENTA COMPLETA 30 DIAS,cuenta_completa,13.0,15.59,16.26,14955.2,19.0,2.74,14.4,17.18,0.92,5.4,14.33,1.33
+Cuentas Completas,PARAMOUNT CTA C  ALQUILER 30 DIAS,cuenta_completa,1.99,2.39,2.49,2289.3,7.13,4.64,65.1,5.46,2.97,54.4,4.55,2.56
+Cuentas Completas,PARAMOUNT CTA C 30 DIAS,cuenta_completa,3.0,3.6,3.75,3451.2,7.21,3.46,48.0,5.9,2.15,36.4,4.92,1.92
+Cuentas Completas,PLEX CTA C 30 DIAS,cuenta_completa,2.0,2.4,2.5,2300.8,4.64,2.14,46.1,3.88,1.38,35.6,3.23,1.23
+Cuentas Completas,PRIME VIDEO CTA C 30 DIAS,cuenta_completa,2.99,3.59,3.74,3439.7,6.71,2.97,44.3,5.7,1.96,34.4,4.75,1.76
+Cuentas Completas,TELELATINO CTA C  180 DIAS,cuenta_completa,18.0,21.58,22.51,20707.2,42.74,20.23,47.3,35.67,13.16,36.9,29.75,11.75
+Cuentas Completas,TELELATINO CTA C 30 DIAS,cuenta_completa,3.0,3.6,3.75,3451.2,8.21,4.46,54.3,6.7,2.95,44.0,5.59,2.59
+Cuentas Completas,TELELATINO CTA C 90 DIAS,cuenta_completa,9.0,10.79,11.26,10353.6,20.61,9.35,45.4,17.08,5.82,34.1,14.25,5.25
+Cuentas Completas,UNIVERSAL CTA C 30 DIAS,cuenta_completa,2.5,3.0,3.13,2876.0,7.17,4.04,56.3,5.58,2.45,43.9,4.65,2.15
+Cuentas Completas,VIKI RAKUTEN CTA C 30 DIAS,cuenta_completa,2.5,3.0,3.13,2876.0,7.17,4.04,56.3,5.58,2.45,43.9,4.65,2.15
+Pantallas y Perfiles,4 PERFIL EXTRA NETFLIX 30 DIAS,pantalla,15.2,18.23,19.01,17486.08,24.04,5.03,20.9,22.11,3.1,14.0,18.44,3.24
+Pantallas y Perfiles,Amazon Prime Video,pantalla,0.49,0.59,0.61,563.7,2.53,1.92,75.9,1.81,1.2,66.3,1.51,1.02
+Pantallas y Perfiles,Crunchyroll Fan,pantalla,0.3,0.36,0.38,345.12,3.02,2.64,87.4,2.12,1.74,82.1,1.77,1.47
+Pantallas y Perfiles,DISNEY PERFIL 15 DIAS,pantalla,0.5,0.6,0.63,575.2,2.5,1.87,74.8,2.08,1.45,69.7,1.73,1.23
+Pantallas y Perfiles,DRAMA BOX CTA C  30 DIAS,pantalla,1.5,1.8,1.88,1725.6,3.0,1.12,37.3,1.3,-0.58,-44.6,1.5,0.0
+Pantallas y Perfiles,Disney+ Premium,pantalla,1.0,1.2,1.25,1150.4,5.0,3.75,75.0,3.32,2.07,62.3,2.77,1.77
+Pantallas y Perfiles,FLUJOTV PERFIL 180+30 DIAS,pantalla,6.0,7.19,7.5,6902.4,25.42,17.92,70.5,17.39,9.89,56.9,14.51,8.51
+Pantallas y Perfiles,FLUJOTV PERFIL 365+60 DIAS,pantalla,12.0,14.39,15.01,13804.8,50.82,35.81,70.5,35.78,20.77,58.0,29.84,17.84
+Pantallas y Perfiles,FLUJOTV PERFIL 60 DIAS,pantalla,2.0,2.4,2.5,2300.8,8.5,6.0,70.6,6.3,3.8,60.3,5.25,3.25
+Pantallas y Perfiles,FLUJOTV PERFIL 90 DIAS,pantalla,3.0,3.6,3.75,3451.2,12.51,8.76,70.0,8.5,4.75,55.9,7.09,4.09
+Pantallas y Perfiles,Flujo TV,pantalla,1.0,1.2,1.25,1150.4,4.5,3.25,72.2,3.3,2.05,62.1,2.75,1.75
+Pantallas y Perfiles,Max Estándar,pantalla,0.6,0.72,0.75,690.24,3.0,2.25,75.0,1.9,1.15,60.5,1.58,0.98
+Pantallas y Perfiles,Netflix,pantalla,2.6,3.12,3.25,2991.04,6.0,2.75,45.8,3.8,0.55,14.5,3.5,0.9
+Pantallas y Perfiles,Paramount+,pantalla,0.5,0.6,0.63,575.2,3.0,2.37,79.0,2.23,1.6,71.7,1.86,1.36
+Pantallas y Perfiles,Perfil Extra Netflix,pantalla,3.8,4.56,4.75,4371.52,8.0,3.25,40.6,5.7,0.95,16.7,4.5,0.7
+Pantallas y Perfiles,SPOTIFY 30 DIAS ALQUILER,pantalla,2.2,2.64,2.75,2530.88,5.66,2.91,51.4,4.65,1.9,40.9,3.88,1.68
+Pantallas y Perfiles,SPOTIFY 60 DIAS ALQUILER,pantalla,4.4,5.28,5.5,5061.76,10.8,5.3,49.1,9.05,3.55,39.2,7.54,3.14
+Pantallas y Perfiles,TELELATINO PERFIL 180 DIAS,pantalla,6.0,7.19,7.5,6902.4,24.42,16.92,69.3,17.89,10.39,58.1,14.92,8.92
+Pantallas y Perfiles,TELELTINO PERFIL 90 DIAS,pantalla,3.0,3.6,3.75,3451.2,12.21,8.46,69.3,8.95,5.2,58.1,7.46,4.46
+Pantallas y Perfiles,Telelatino,pantalla,1.0,1.2,1.25,1150.4,4.5,3.25,72.2,3.3,2.05,62.1,2.75,1.75
+Pantallas y Perfiles,UNIVERSAL PERFIL 30 DIAS,pantalla,0.5,0.6,0.63,575.2,3.03,2.4,79.2,2.23,1.6,71.7,1.86,1.36
+Pantallas y Perfiles,VIKI RAKUTEN PERFIL 30 DIAS,pantalla,0.5,0.6,0.63,575.2,3.03,2.4,79.2,2.23,1.6,71.7,1.86,1.36
+Pantallas y Perfiles,VIX PERFIL 15 DIAS,pantalla,0.05,0.06,0.06,57.52,1.25,1.19,95.2,0.85,0.79,92.9,0.71,0.66
+Pantallas y Perfiles,ViX Premium,pantalla,0.1,0.12,0.13,115.04,2.5,2.37,94.8,1.7,1.57,92.4,1.42,1.32
+Pantallas y Perfiles,YOUTUBE PREMIUM 30 DIAS,pantalla,1.7,2.04,2.13,1955.68,3.11,0.98,31.5,2.71,0.58,21.4,2.26,0.56
+Pantallas y Perfiles,YOUTUBE PREMIUM 60 DIAS,pantalla,3.4,4.08,4.25,3911.36,5.13,0.88,17.2,4.77,0.52,10.9,3.98,0.58
+Servicios y APKs,CANVA 180 DIAS,servicio,3.4,4.08,4.25,3911.36,12.23,7.98,65.2,9.17,4.92,53.7,7.64,4.24
+Servicios y APKs,CANVA 30 DIAS,servicio,0.9,1.08,1.13,1035.36,2.56,1.43,55.9,2.06,0.93,45.1,1.72,0.82
+Servicios y APKs,CANVA 90 DIAS,servicio,1.8,2.16,2.25,2070.72,7.12,4.87,68.4,5.37,3.12,58.1,4.48,2.68
+Servicios y APKs,CAPCUT APK,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,COMBO 1 (NETFLIX +VIX),servicio,2.7,3.24,3.38,3106.08,7.65,4.27,55.8,5.48,2.1,38.3,4.57,1.87
+Servicios y APKs,COMBO 2 (NETFLIX+PRIME),servicio,3.09,3.71,3.86,3554.74,7.0,3.14,44.9,6.01,2.15,35.8,5.01,1.92
+Servicios y APKs,COMBO 3 (NETFLIX + MAX),servicio,3.2,3.84,4.0,3681.28,8.0,4.0,50.0,5.81,1.81,31.2,4.84,1.64
+Servicios y APKs,COMBO 4 (NETFLIX + DISNEY),servicio,3.6,4.32,4.5,4141.44,9.9,5.4,54.5,7.24,2.74,37.8,6.04,2.44
+Servicios y APKs,COMBO 5 (NETFLIX + PARAMOUNT),servicio,3.1,3.72,3.88,3566.24,8.0,4.12,51.5,6.2,2.32,37.4,5.17,2.07
+Servicios y APKs,COMBO 6 (NETFLIX +CRUNCHYROLL),servicio,3.1,3.72,3.88,3566.24,8.13,4.25,52.3,6.2,2.32,37.4,5.17,2.07
+Servicios y APKs,CineFlix Pro,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,DRAMA BOX APK,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,DigitalVision,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,Duolingo,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,FREEREELS APK,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,GEMINIS PRO 6 meses,servicio,3.0,3.0,3.75,3451.2,4.0,0.25,6.2,3.5,-0.25,-7.1,3.0,0.0
+Servicios y APKs,Grok,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,Movibox,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,PAQUETE OFFICE 365 30 DIAS,servicio,1.2,1.2,1.5,1380.48,2.8,1.3,46.4,2.3,0.8,34.8,1.5,0.3
+Servicios y APKs,PICSART APK,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,Perplexity,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,REELSHORT APK,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,SPOTIFY PREMIUM APK,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,SupTv,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,VIX CTA C 30 DIAS,servicio,0.5,0.6,0.63,575.2,5.03,4.4,87.5,3.53,2.9,82.2,2.94,2.44
+Servicios y APKs,XuperTv,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
+Servicios y APKs,YOUTUBE PREMIUM APK,servicio,0.95,0.0,1.19,1092.88,2.0,0.81,40.5,1.3,0.11,8.5,1.0,0.05
+Servicios y APKs,supertv-argentina,servicio,0.95,0.0,1.19,1092.88,3.0,1.81,60.3,2.0,0.81,40.5,1.2,0.25
