@@ -449,8 +449,14 @@ export default async function handler(req, res) {
 
       const profId = 'db72b0b3-2aa9-40b4-9ae0-1afcf13387a7';
       // Buscar la última orden asociada a este perfil
-      const orders = await sbRest(`orders?profile_id=eq.${profId}&order=created_at.desc&limit=5&select=id,customer_id,inicia,vence,estado,vendedor,customers(id,nombre,telefono)`) || [];
+      const orders = await sbRest(`orders?profile_id=eq.${profId}&order=created_at.desc&limit=5&select=id,customer_id,inicia,vence,estado,vendedor_id,customers(id,nombre,telefono)`) || [];
       const lastOrder = orders[0];
+
+      let vendedorNombre = null;
+      if (lastOrder?.vendedor_id) {
+        const vendCust = await sbRest(`customers?id=eq.${lastOrder.vendedor_id}&select=nombre`);
+        vendedorNombre = vendCust?.[0]?.nombre || null;
+      }
 
       // Restaurar orden a 'entregado'
       if (lastOrder) {
@@ -472,7 +478,8 @@ export default async function handler(req, res) {
         assigned_customer_id: lastOrder?.customer_id || null,
         cliente_final: lastOrder?.customers?.nombre || 'GEPETO',
         cliente_telefono: lastOrder?.customers?.telefono || null,
-        vendedor: lastOrder?.vendedor || null,
+        vendedor_id: lastOrder?.vendedor_id || null,
+        vendedor: vendedorNombre,
         no_renueva: false,
         no_renueva_reportado_at: null,
         no_renueva_motivo: null,
