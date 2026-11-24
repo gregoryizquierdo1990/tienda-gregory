@@ -2270,7 +2270,7 @@ const EXTRA = {
           .gte('vence', startMonth)
           .lte('vence', endMonth),
         sb.from('profiles_inventory')
-          .select('id,nombre_perfil,vence,vendedor,pin,estado,product_id,mother_id,no_renueva,no_renueva_motivo,products(nombre),mother_accounts(plataforma,correo)')
+          .select('id,nombre_perfil,vence,vendedor,pin,estado,product_id,mother_id,no_renueva,no_renueva_motivo,cliente_final,cliente_telefono,products(nombre),mother_accounts(plataforma,correo)')
           .eq('estado', 'vendido')
           .not('vence', 'is', null)
           .gte('vence', startMonth)
@@ -2464,14 +2464,15 @@ const EXTRA = {
               ${selEvents.profiles.map(p => {
                 const srvName = p.products?.nombre || p.mother_accounts?.plataforma || 'Servicio';
                 const motherMail = p.mother_accounts?.correo || '—';
-                const clientName = p.nombre_perfil || 'Cliente';
+                const clientName = p.cliente_final || p.nombre_perfil || 'Cliente';
+                const perfDisplay = p.nombre_perfil || 'Perfil';
                 const fechaVenceFmt = formatearFecha(p.vence);
                 const isSede = !p.vendedor || p.vendedor === 'ADMIN' || String(p.vendedor).toLowerCase().includes('sede central');
                 const vendNombre = isSede ? 'Sede Central' : p.vendedor;
                 const vendContacto = isSede ? '+584242809333' : (p.cliente_telefono || '+584242809333');
-                const eventTitle = isSede ? `${srvName} - ${clientName}` : `${srvName} - ${clientName} (Revendedor: ${vendNombre})`;
+                const eventTitle = isSede ? `${srvName} - ${perfDisplay}${p.cliente_final ? ' (' + p.cliente_final + ')' : ''}` : `${srvName} - ${perfDisplay}${p.cliente_final ? ' (' + p.cliente_final + ')' : ''} (Revendedor: ${vendNombre})`;
 
-                const waMessageBody = `¡Hola, *${clientName}*! 👋 \n\nTe escribimos desde el equipo de soporte. Te recordamos que tu suscripción a *${srvName}* (Perfil: *${clientName}*) ha llegado a su fecha de corte programada. \n\n📌 *Detalles de tu servicio:*\n• Servicio: ${srvName}\n• Perfil: ${clientName}\n• Vendedor: ${vendNombre}\n• Contacto de Soporte: ${vendContacto}\n\nPara mantener tu servicio activo sin interrupciones, puedes realizar tu renovación de forma rápida y automática ingresando directamente a nuestra tienda en línea:\n🌐 www.gregoryizquierdo.xyz\n\nSi tienes alguna duda o requieres asistencia con tu pago, puedes escribirnos a través de nuestro canal oficial de Whatsapp *04242809333* 🤖\n\n¡Quedamos a tu disposición para ayudarte al instante! 🚀`;
+                const waMessageBody = `¡Hola, *${clientName}*! 👋 \n\nTe escribimos desde el equipo de soporte. Te recordamos que tu suscripción a *${srvName}* (Perfil: *${perfDisplay}*) ha llegado a su fecha de corte programada. \n\n📌 *Detalles de tu servicio:*\n• Servicio: ${srvName}\n• Perfil: ${perfDisplay}\n• Vendedor: ${vendNombre}\n• Contacto de Soporte: ${vendContacto}\n\nPara mantener tu servicio activo sin interrupciones, puedes realizar tu renovación de forma rápida y automática ingresando directamente a nuestra tienda en línea:\n🌐 www.gregoryizquierdo.xyz\n\nSi tienes alguna duda o requieres asistencia con tu pago, puedes escribirnos a través de nuestro canal oficial de Whatsapp *04242809333* 🤖\n\n¡Quedamos a tu disposición para ayudarte al instante! 🚀`;
 
                 const cleanTel = String(p.cliente_telefono || '').replace(/\D/g, '');
                 const waTargetUrl = cleanTel 
@@ -2663,7 +2664,7 @@ const EXTRA = {
         <div class="cal-sheet-notes" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
           <div>NOTAS / RESUMEN: Hoy vencen ${todayTotal} · Total mes: ${totalOrdersMonth} servicios clientes, ${totalMothersMonth} cuentas madre${calConnected ? ` y ${totalGcalMonth} eventos en Google Calendar.` : '.'}</div>
           <div style="font-size:.76rem;color:#8ea8c8">
-            Google Calendar (<code>${GCal.CAL_ID}</code>): <b style="${calConnected ? 'color:#00f5a0' : 'color:#ffb703'}">${calConnected ? '🟢 Sincronización Unidireccional Activa (Tienda ➔ Google Calendar)' : '⚠️ Desconectado'}</b>
+            Google Calendar (<code>${GCal?.CAL_ID || 'emprendimientogregoryizquierdo@gmail.com'}</code>): <b style="${calConnected ? 'color:#00f5a0' : 'color:#ffb703'}">${calConnected ? '🟢 Sincronización Unidireccional Activa (Tienda ➔ Google Calendar)' : '⚠️ Desconectado'}</b>
           </div>
         </div>
       </div>
@@ -3333,7 +3334,7 @@ const EXTRA = {
             <label class="mut" style="font-size:.76rem">Nueva Fecha de Vencimiento:</label>
             <input type="date" id="dlgNewVenceDate" value="${curDate}" required style="font-size:1rem;padding:8px 12px">
             <div style="font-size:.74rem;color:#8ea8c8;background:rgba(255,255,255,.04);border-radius:8px;padding:8px 10px">
-              ℹ️ Al guardar, se actualizará el pedido en la tienda y se modificará o creará de inmediato el evento en tu <b>Google Calendar</b> (<code>${GCal.CAL_ID}</code>).
+              ℹ️ Al guardar, se actualizará el pedido en la tienda y se modificará o creará de inmediato el evento en tu <b>Google Calendar</b> (<code>${GCal?.CAL_ID || 'emprendimientogregoryizquierdo@gmail.com'}</code>).
             </div>
           </div>
           <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
