@@ -375,7 +375,7 @@ export default async function handler(req, res) {
         if (nom.includes('5') || (cli.includes('carlos') && cli.includes('leon'))) {
           liberar = true;
           motivo = 'Paramount+ Perfil 5 (Carlos León) - No renueva, liberado para venta';
-        } else if (nom.includes('4') || cli.includes('gepe')) {
+        } else if (nom.includes('4')) {
           liberar = true;
           motivo = 'Paramount+ Perfil 4 (Gepeto) - No continúa con el servicio, liberado para venta';
         }
@@ -436,6 +436,72 @@ export default async function handler(req, res) {
         mothers_netflix: mBirgulList,
         liberados: resultados.length,
         perfiles: resultados
+      });
+    }
+
+    // ACCIÓN ADMINISTRATIVA: Restaurar Perfil 1 de Paramount (Gepeto) que no debía liberarse
+    if (body.action === 'restaurar_perfil_gepeto_1') {
+      const incomingToken = body.secret_token || body.token || (req.headers.authorization || '').replace('Bearer ', '').trim() || req.query?.secret_token;
+      const expectedSecret = await getSecret('bdv_webhook_secret') || 'gregory_bdv_secure_2026';
+      if (incomingToken !== expectedSecret) {
+        return res.status(403).json({ error: 'Acceso no autorizado' });
+      }
+
+      const profId = 'db72b0b3-2aa9-40b4-9ae0-1afcf13387a7';
+      // Buscar la última orden asociada a este perfil
+      const orders = await sbRest(`orders?profile_id=eq.${profId}&order=created_at.desc&limit=5&select=id,customer_id,inicia,vence,estado,cliente,telefono,vendedor,customers(id,nombre,telefono)`) || [];
+      const lastOrder = orders[0];
+
+      // Restaurar orden a 'entregado'
+      if (lastOrder) {
+        await sbRest(`orders?id=eq.${lastOrder.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            estado: 'entregado',
+            no_renueva: false,
+            no_renueva_motivo: null
+          })
+        });
+      }
+
+      // Restaurar perfil en profiles_inventory
+      const restoredData = {
+        estado: 'vendido',
+        inicia: lastOrder?.inicia || null,
+        vence: lastOrder?.vence || null,
+        assigned_customer_id: lastOrder?.customer_id || null,
+        cliente_final: lastOrder?.cliente || 'GEPETO',
+        cliente_telefono: lastOrder?.telefono || lastOrder?.customers?.telefono || null,
+        vendedor: lastOrder?.vendedor || null,
+        no_renueva: false,
+        no_renueva_reportado_at: null,
+        no_renueva_motivo: null,
+        no_renueva_por: null
+      };
+
+      await sbRest(`profiles_inventory?id=eq.${profId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(restoredData)
+      });
+
+      const updatedProfile = await sbRest(`profiles_inventory?id=eq.${profId}&select=*`);
+
+      // Notificar a Gregory por Telegram
+      await notifyGregoryTelegram(
+        `🛡️ <b>PERFIL 1 PARAMOUNT RESTAURADO</b>\n` +
+        `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+        `El Perfil 1 de Gepeto no estaba vencido y ha sido restaurado exitosamente a su cliente.\n` +
+        `• <b>Cliente:</b> ${restoredData.cliente_final}\n` +
+        `• <b>Vence:</b> ${restoredData.vence || 'Activo'}\n` +
+        `• <b>Estado:</b> 🟢 <b>Vendido (Activo)</b>\n` +
+        `━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
+      );
+
+      return res.status(200).json({
+        ok: true,
+        restored: true,
+        profile: updatedProfile?.[0],
+        order: lastOrder
       });
     }
 
