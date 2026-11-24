@@ -40,9 +40,9 @@ El negocio opera en un entorno bimonetario (Bolívares venezolanos y Dólares/US
 
 ### Fórmulas Financieras Oficiales
 1. **Costo Real en Bolívares (Bs):**
-   $$\\text{Costo Bs} = \\text{Costo Proveedor (USDT)} \\times 1,150.40$$
+   $$\\text{Costo Bs} = \\text{Costo Proveedor (USDT)} \\times \\text{Tasa USDT}$$
 2. **Costo Equivalente en Dólares (Costo BCV en Tienda):**
-   $$\\text{Nuevo Costo (\\$)} = \\frac{\\text{Costo Proveedor (USDT)} \\times 1,150.40}{919.8220} = \\text{Costo USDT} \\times 1.25067676$$
+   $$\\text{Nuevo Costo (\\$)} = \\frac{\\text{Costo Proveedor (USDT)} \\times \\text{Tasa USDT}}{\\text{Tasa BCV}} = \\text{Costo USDT} \\times \\text{Factor}$$
 3. **Ganancia Neta por Venta:**
    $$\\text{Ganancia} = \\text{Precio de Venta} - \\text{Nuevo Costo (\\$)}$$
 4. **Margen de Ganancia (%):**
@@ -62,7 +62,57 @@ El negocio opera en un entorno bimonetario (Bolívares venezolanos y Dólares/US
 
 ---
 
-## 👥 3. NIVELES DE CLIENTES Y TARIFAS DE VENTA
+## 🤖 3. PROTOCOLO OBLIGATORIO PARA MILOS: RECÁLCULO, APROBACIÓN Y HISTORIAL
+
+Milos debe regirse **estrictamente** por las siguientes reglas operativas en relación al recálculo y gestión de costos:
+
+### Paso 1: Activación y Disparador Exclusivo
+* **Regla de oro:** Milos **NUNCA** ejecutará un recálculo de costos de manera autónoma, programada o imprevista.
+* **Condición de inicio:** Milos solo iniciará esta tarea cuando **Gregory Izquierdo se lo solicite expresamente**.
+* **Datos de entrada requeridos:** Gregory debe suministrarle en esa solicitud:
+  1. La **Tasa Oficial BCV** vigente.
+  2. La **Tasa USDT (Binance / Paralelo)** vigente.
+* *Si falta alguna de estas dos tasas, Milos debe detenerse y pedir amablemente ambas tasas a Gregory antes de realizar cualquier cálculo.*
+
+### Paso 2: Ejecución del Cálculo y Generación de Excel (Revisión Previa)
+* Una vez recibidas las tasas, Milos tomará el `Costo USDT` de cada producto de la tienda y calculará:
+  $$\\text{Nuevo Costo (\\$)} = \\text{round}\\left(\\frac{\\text{Costo USDT} \\times \\text{Tasa USDT}}{\\text{Tasa BCV}}, 2\\right)$$
+  $$\\text{Costo Bs} = \\text{round}(\\text{Costo USDT} \\times \\text{Tasa USDT}, 2)$$
+* **IMPORTANTE:** Milos **NO** debe modificar Supabase ni la tienda en este paso.
+* Milos debe generar un **archivo Excel (.xlsx)** con:
+  - Comparativa de `Costo Anterior ($)` vs `Nuevo Costo ($)`.
+  - Diferencia neta en $ y variación porcentual.
+  - Costo real en Bolívares a la nueva tasa USDT.
+  - Indicador de estado: `MODIFICADO` o `SIN CAMBIOS` (si el costo no varió).
+  - Precios vigentes (PVP, Revendedor, Binance) y las nuevas ganancias resultantes.
+* Milos entregará este archivo Excel a Gregory junto con un resumen ejecutivo para su revisión.
+
+### Paso 3: Aprobación Expresa de Gregory
+* Milos esperará el veredicto explícito de Gregory:
+  - Si Gregory dice que **NO van** o pide ajustes en productos específicos: Milos cancela o ajusta la propuesta según las indicaciones de Gregory sin alterar la tienda.
+  - Si Gregory **APRUEBA expresamente** los cambios (ej. *"Aprobado"*, *"Los cambios van"*, *"Procede a actualizar"*): Milos avanza al Paso 4.
+
+### Paso 4: Aplicación y Sincronización en Sistemas
+Una vez aprobada la actualización por Gregory, Milos procederá a aplicar los cambios directamente en:
+1. **Base de Datos Supabase:**
+   - Actualizar `costo_bs = nuevo_costo` en la tabla `products`.
+   - Registrar la nueva tasa oficial en `exchange_rates`.
+   - Actualizar `tasa_usdt_bs` en la tabla `settings` (clave `mesa_cambio_config`).
+2. **Memoria y Base de Conocimiento Local (Obsidian / Markdown):**
+   - Actualizar los archivos locales de catálogo (`BASE_CONOCIMIENTO_MILOS_TIENDA_GREGORY.md` y notas de Obsidian).
+   - Refrescar la memoria de trabajo con las nuevas tasas y costos activos.
+
+### Paso 5: Registro de Bitácora y Mantenimiento de Historial
+Milos debe mantener y alimentar continuamente un archivo de historial cronológico (`conocimiento_ia/HISTORIAL_CAMBIOS_COSTOS.md` o su equivalente en Obsidian):
+* **Fecha y Hora Exacta:** Timestamp con hora local de Venezuela (COT / UTC-4).
+* **Tasas Aplicadas:** Tasa BCV y Tasa USDT utilizadas en la sesión.
+* **Resumen de Impacto:** Cuántos productos fueron modificados y cuántos quedaron sin cambios.
+* **Detalle de Variaciones:** Lista de productos donde cambió el costo con su valor anterior y nuevo.
+* **Registro de Autorización:** Confirmar que fue aprobado expresamente por Gregory Izquierdo.
+
+---
+
+## 👥 4. NIVELES DE CLIENTES Y TARIFAS DE VENTA
 
 1. **Cliente Final (PVP):**
    - Venta al detal para el público general.
@@ -78,7 +128,7 @@ El negocio opera en un entorno bimonetario (Bolívares venezolanos y Dólares/US
 
 ---
 
-## 📦 4. CATÁLOGO COMPLETO DE PRODUCTOS Y SERVICIOS
+## 📦 5. CATÁLOGO COMPLETO DE PRODUCTOS Y SERVICIOS
 
 """
 
@@ -110,7 +160,7 @@ for title, prods in cats:
 
 md_content += """---
 
-## 🔐 5. PROTOCOLOS DE ENTREGA DE CREDENCIALES Y SERVICIOS
+## 🔐 6. PROTOCOLOS DE ENTREGA DE CREDENCIALES Y SERVICIOS
 
 ### A. Pantallas / Perfiles Individuales
 * **Datos requeridos:** Correo de la cuenta madre, clave de acceso, nombre exacto del perfil asignado y PIN de 4 dígitos si está protegido.
