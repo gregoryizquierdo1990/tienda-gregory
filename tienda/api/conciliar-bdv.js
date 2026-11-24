@@ -328,6 +328,112 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, message: 'Comprobante de conciliación despachado con éxito.' });
     }
 
+    // ACCIÓN ADMINISTRATIVA: Liberar perfiles específicos solicitados por Gregory
+    if (body.action === 'liberar_perfiles_especificos') {
+      const incomingToken = body.secret_token || body.token || (req.headers.authorization || '').replace('Bearer ', '').trim() || req.query?.secret_token;
+      const expectedSecret = await getSecret('bdv_webhook_secret') || 'gregory_bdv_secure_2026';
+      if (incomingToken !== expectedSecret) {
+        return res.status(403).json({ error: 'Acceso no autorizado' });
+      }
+
+      const resultados = [];
+
+      // 1. Obtener cuentas madre safard334@mirai.re y birgulbgck_tr@maxfullmovi.com
+      const mothers = await sbRest('mother_accounts?correo=in.(safard334@mirai.re,birgulbgck_tr@maxfullmovi.com)&select=id,plataforma,correo') || [];
+      const mSafard = mothers.find(m => (m.correo || '').toLowerCase() === 'safard334@mirai.re');
+      const mBirgul = mothers.find(m => (m.correo || '').toLowerCase() === 'birgulbgck_tr@maxfullmovi.com');
+
+      const motherIds = mothers.map(m => m.id);
+      if (motherIds.length) {
+        const perfiles = await sbRest(`profiles_inventory?mother_id=in.(${motherIds.join(',')})&select=id,mother_id,nombre_perfil,pin,estado,inicia,vence,cliente_final,vendedor`) || [];
+
+        for (const p of perfiles) {
+          let liberar = false;
+          let motivo = '';
+
+          // Caso Paramount: safard334@mirai.re (Perfiles 4 y 5)
+          if (mSafard && p.mother_id === mSafard.id) {
+            const nom = (p.nombre_perfil || '').toLowerCase();
+            const cli = (p.cliente_final || '').toLowerCase();
+            if (nom.includes('5') || cli.includes('carlos') || cli.includes('leon')) {
+              liberar = true;
+              motivo = 'Paramount+ Perfil 5 (Carlos León) - No renueva, liberado para venta';
+            } else if (nom.includes('4') || cli.includes('gepe')) {
+              liberar = true;
+              motivo = 'Paramount+ Perfil 4 (Gepeto) - No continúa con el servicio, liberado para venta';
+            }
+          }
+
+          // Caso Netflix: birgulbgck_tr@maxfullmovi.com (Perfiles 3 y 5)
+          if (mBirgul && p.mother_id === mBirgul.id) {
+            const nom = (p.nombre_perfil || '').toLowerCase();
+            if (nom.includes('3')) {
+              liberar = true;
+              motivo = 'Netflix Perfil 3 - No renueva, liberado para venta';
+            } else if (nom.includes('5')) {
+              liberar = true;
+              motivo = 'Netflix Perfil 5 - No renovó, liberado para venta';
+            }
+          }
+
+          if (liberar) {
+            // Actualizar profiles_inventory a estado 'disponible'
+            await sbRest(`profiles_inventory?id=eq.${p.id}`, {
+              method: 'PATCH',
+              body: JSON.stringify({
+                estado: 'disponible',
+                inicia: null,
+                vence: null,
+                assigned_customer_id: null,
+                cliente_final: null,
+                cliente_telefono: null,
+                vendedor_id: null,
+                vendedor: null,
+                no_renueva: false,
+                no_renueva_reportado_at: null,
+                no_renueva_motivo: null,
+                no_renueva_por: null
+              })
+            });
+
+            // Actualizar órdenes activas vinculadas para cerrarlas
+            await sbRest(`orders?profile_id=eq.${p.id}&estado=in.(entregado,pagado)`, {
+              method: 'PATCH',
+              body: JSON.stringify({
+                estado: 'vencido',
+                no_renueva: true,
+                no_renueva_motivo: motivo
+              })
+            }).catch(() => {});
+
+            resultados.push({
+              profile_id: p.id,
+              perfil: p.nombre_perfil,
+              cuenta_madre: p.mother_id === mSafard?.id ? 'safard334@mirai.re (Paramount+)' : 'birgulbgck_tr@maxfullmovi.com (Netflix)',
+              cliente_anterior: p.cliente_final || 'Sin nombre',
+              motivo,
+              estado_nuevo: 'disponible'
+            });
+          }
+        }
+      }
+
+      // Notificar a Gregory por Telegram
+      if (resultados.length) {
+        const resumenTg = `🔓 <b>PERFILES LIBERADOS PARA VENTA INMEDIATA</b>\n` +
+          `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+          resultados.map((r, i) => `${i + 1}. <b>${r.perfil}</b> (${r.cuenta_madre})\n   • <i>${r.motivo}</i>\n   • Estado: 🟢 <b>Disponible</b>`).join('\n\n') +
+          `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n✅ <i>Actualizado en inventario y disponible en catálogo.</i>`;
+        await notifyGregoryTelegram(resumenTg);
+      }
+
+      return res.status(200).json({
+        ok: true,
+        liberados: resultados.length,
+        perfiles: resultados
+      });
+    }
+
     // 1. Validación de Token Secreto (si la petición no viene del webhook oficial de Telegram)
     const expectedSecret = await getSecret('bdv_webhook_secret');
     const incomingToken = body.secret_token || body.token || (req.headers.authorization || '').replace('Bearer ', '').trim() || req.query?.secret_token;
