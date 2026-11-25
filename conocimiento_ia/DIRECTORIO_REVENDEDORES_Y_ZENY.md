@@ -1,6 +1,6 @@
 # 🤝 DIRECTORIO DE REVENDEDORES Y MONEDEROS ZENY
 ## Tienda Digital Gregory Izquierdo - Memoria Operativa para Milos
-**Última Sincronización:** 24/11/2026 00:53:34  
+**Última Sincronización:** 25/11/2026 00:23:08  
 
 ---
 

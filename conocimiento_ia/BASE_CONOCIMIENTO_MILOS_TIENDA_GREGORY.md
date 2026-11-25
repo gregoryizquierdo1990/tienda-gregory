@@ -32,10 +32,15 @@ El negocio opera en un entorno bimonetario (Bolívares venezolanos y Dólares/US
    $$\text{Costo Bs} = \text{Costo Proveedor (USDT)} \times \text{Tasa USDT}$$
 2. **Costo Equivalente en Dólares (Costo BCV en Tienda):**
    $$\text{Nuevo Costo (\$)} = \frac{\text{Costo Proveedor (USDT)} \times \text{Tasa USDT}}{\text{Tasa BCV}} = \text{Costo USDT} \times \text{Factor}$$
-3. **Ganancia Neta por Venta:**
-   $$\text{Ganancia} = \text{Precio de Venta} - \text{Nuevo Costo (\$)}$$
+3. **Ganancia Bruta por Venta:**
+   $$\text{Ganancia Bruta} = \text{Precio de Venta} - \text{Nuevo Costo (\$)}$$
 4. **Margen de Ganancia (%):**
    $$\text{Margen} = \left( \frac{\text{Precio de Venta} - \text{Nuevo Costo (\$)}}{\text{Precio de Venta}} \right) \times 100$$
+5. **Esquema Oficial de Distribución del 100% de la Ganancia Bruta (50 / 25 / 25):**
+   - **50% Ganancia Personal / Pago Gregory (Dueño):** Retiro y dividendo directo del propietario.
+   - **25% Caja Operativa del Negocio:** Mantenimiento de servidores, pasarelas, bots y crecimiento.
+   - **25% Fondo de Reserva Estratégica y Garantías:** Cobertura de reposiciones, caídas y contingencias.
+   - **0% Comisiones por venta a revendedores:** Los revendedores (incluyendo a Pablo González) monetizan por su propio margen comercial independiente (PVP - Precio Revendedor) y por la cartera de clientes asignada.
 
 ### Ejemplos Prácticos de Referencia:
 * **Perfil Netflix Normal:**

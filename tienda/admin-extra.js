@@ -7981,33 +7981,35 @@ grant execute on function activate_zeny_card(text, text) to authenticated;`;
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
           <div>
             <h3 style="margin:0;display:flex;align-items:center;gap:8px">
-              <span>💼 Liquidación de Ganancias & Socios</span>
+              <span>💼 Finanzas & Retiros de Ganancias</span>
               <span class="pill" style="font-size:.74rem;background:rgba(56,189,248,.12);color:#38bdf8;border-color:rgba(56,189,248,.3)">Tasa BCV: Bs. ${curRate.toFixed(2)}</span>
             </h3>
             <p class="mut" style="font-size:.84rem;margin:4px 0 0">
-              Modelo oficial de autogestión, ventas por revendedores, Binance y Reserva Estratégica. Socio oficial: <b>Pablo Gonzalez</b>.
+              Modelo Financiero Oficial: <b>50% Gregory (Dueño)</b> • <b>25% Caja Operativa</b> • <b>25% Reserva Estratégica</b>. Los revendedores monetizan por su propio margen mayorista.
             </p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="g" id="btnWAComms" style="background:rgba(37,211,102,.12);border-color:#25d366;color:#25d366;font-weight:700">
-              💬 Enviar Estado a Pablo por WhatsApp
-            </button>
             <button id="btnLiquidateGregory" style="background:linear-gradient(135deg,#00f5a0,#00d98b);color:#000;font-weight:800;border:none;padding:7px 14px;border-radius:8px">
-              💳 Liquidar a Gregory (Personal)
+              💳 Registrar Retiro de Gregory (50%)
             </button>
-            <button id="btnDoLiquidation" style="background:linear-gradient(135deg,#ffb703,#fb8500);color:#000;font-weight:800;border:none;padding:7px 14px;border-radius:8px">
-              ${selectedIds.size > 0 ? `💳 Liquidar a Pablo (${selectedIds.size})` : '💳 Liquidar a Pablo (Socio)'}
-            </button>
+            ${totPendUsd > 0 ? `
+              <button class="g" id="btnWAComms" style="background:rgba(37,211,102,.12);border-color:#25d366;color:#25d366;font-weight:700">
+                💬 Enviar Estado a Pablo por WhatsApp
+              </button>
+              <button id="btnDoLiquidation" style="background:linear-gradient(135deg,#ffb703,#fb8500);color:#000;font-weight:800;border:none;padding:7px 14px;border-radius:8px">
+                💳 Liquidar a Pablo
+              </button>
+            ` : ''}
           </div>
         </div>
 
-        <!-- Banner de Inicio Oficial de Operaciones en Plataforma -->
+        <!-- Banner del Modelo Financiero Oficial -->
         <div style="background:rgba(0,245,160,.06);border:1px solid rgba(0,245,160,.25);padding:10px 14px;border-radius:10px;margin-bottom:16px;font-size:.82rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
           <div style="display:flex;align-items:center;gap:8px">
             <span style="font-size:1.1rem">🚀</span>
-            <span><b>Puesta en Marcha Oficial:</b> El conteo de comisiones en la plataforma inicia el <b>16 de Octubre de 2026</b> con las transacciones reales. Todo lo anterior fue cancelado y saldado externamente.</span>
+            <span><b>Modelo Financiero Escalable:</b> Las ventas se dividen en <b>50% Ganancia Personal de Gregory</b>, <b>25% Caja Operativa y Crecimiento</b> y <b>25% Reserva de Garantías y Contingencias</b>. Historial previo saldado y depurado al 25/11/2026.</span>
           </div>
-          <span class="pill" style="font-size:.7rem;background:rgba(0,245,160,.15);color:#00f5a0;border-color:rgba(0,245,160,.3)">Corte Oficial 16/10/2026</span>
+          <span class="pill" style="font-size:.7rem;background:rgba(0,245,160,.15);color:#00f5a0;border-color:rgba(0,245,160,.3)">50% Gregory • 25% Caja • 25% Reserva</span>
         </div>
 
         <!-- Tarjetas de Métricas Globales con Reserva Estratégica (10%) -->
