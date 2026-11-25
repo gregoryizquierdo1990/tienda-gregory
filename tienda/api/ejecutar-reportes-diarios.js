@@ -292,20 +292,23 @@ export default async function handler(req, res) {
       const inicioDia = `${fechaCierre}T00:00:00-04:00`;
       const finDia = `${fechaCierre}T23:59:59-04:00`;
 
+      const in7Days = new Date(new Date(fechaCierre).getTime() + (7 * 864e5)).toISOString().slice(0, 10);
       const [
         ventasRes,
         gastosRes,
         comprasRes,
         refundsRes,
         zenyAprobadosRes,
-        usdtAprobadosRes
+        usdtAprobadosRes,
+        mothers7dRes
       ] = await Promise.all([
         sbRest(`orders?created_at=gte.${inicioDia}&created_at=lte.${finDia}&select=id,total_usd,total_bs,estado,referencia,products(nombre),customers(nombre)`).catch(() => []),
         sbRest(`expenses?fecha=eq.${fechaCierre}&select=id,concepto,categoria,monto_usd,monto_bs,notas`).catch(() => []),
         sbRest(`purchases?fecha=eq.${fechaCierre}&select=id,proveedor,plataforma,monto_usd,monto_usdt,monto_bs,es_credito,estado_pago`).catch(() => []),
         sbRest(`refunds?created_at=gte.${inicioDia}&created_at=lte.${finDia}&select=id,monto_usd,motivo,customers(nombre)`).catch(() => []),
         sbRest(`zeny_ledger?tipo=eq.recarga&estado=eq.aprobado&created_at=gte.${inicioDia}&created_at=lte.${finDia}&select=id,monto,referencia,customers(nombre)`).catch(() => []),
-        sbRest(`mesa_cambio_operaciones?estado=in.(completado,aprobado)&created_at=gte.${inicioDia}&created_at=lte.${finDia}&select=id,monto_usdt,total_bs,tasa_bs,cliente_nombre,referencia_bancaria`).catch(() => [])
+        sbRest(`mesa_cambio_operaciones?estado=in.(completado,aprobado)&created_at=gte.${inicioDia}&created_at=lte.${finDia}&select=id,monto_usdt,total_bs,tasa_bs,cliente_nombre,referencia_bancaria`).catch(() => []),
+        sbRest(`mother_accounts?activa=eq.true&vence=gte.${fechaCierre}&vence=lte.${in7Days}&select=id,costo_usd`).catch(() => [])
       ]);
 
       const ventas = ventasRes || [];
@@ -314,6 +317,7 @@ export default async function handler(req, res) {
       const devoluciones = refundsRes || [];
       const zenyAprobados = zenyAprobadosRes || [];
       const usdtAprobados = usdtAprobadosRes || [];
+      const mothers7d = mothers7dRes || [];
 
       const totalVentasUsd = ventas.filter(v => ['entregado', 'pagado'].includes(v.estado)).reduce((a, v) => a + Number(v.total_usd || 0), 0);
       const totalGastosUsd = gastos.reduce((a, g) => a + Number(g.monto_usd || 0), 0);
@@ -324,6 +328,9 @@ export default async function handler(req, res) {
       const totalUsdtBs = usdtAprobados.reduce((a, u) => a + Number(u.total_bs || 0), 0);
 
       const balanceNetoUsd = totalVentasUsd - totalGastosUsd - totalComprasUsd - totalDevolucionesUsd;
+      const costoMadres7d = mothers7d.reduce((a, m) => a + Number(m.costo_usd || 0), 0);
+      const cuotaGregory = Math.max(0, balanceNetoUsd * 0.50);
+      const retiroParcialSugerido = Math.round(cuotaGregory * 0.50 * 100) / 100;
 
       let ramsesMsg = `🌙 <b>REPORTE FINANCIERO Y AUDITORÍA DE CAJA</b>\n` +
         `🤖 <i>Agente Ramses · Auditor Financiero</i>\n` +
@@ -350,7 +357,18 @@ export default async function handler(req, res) {
         `   • Total USDT Entregado: <b>$${totalUsdtAprobado.toFixed(2)} USDT</b>\n` +
         `   • Bolívares Recibidos: <b>Bs. ${totalUsdtBs.toLocaleString('es-VE', { minimumFractionDigits: 2 })}</b>\n` +
         `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-        `📈 <b>RESULTADO OPERATIVO NETO:</b> <b>$${balanceNetoUsd.toFixed(2)} USD</b>\n` +
+        `📈 <b>RESULTADO OPERATIVO NETO:</b> <b>$${balanceNetoUsd.toFixed(2)} USD</b>\n\n` +
+        `💡 <b>INDICADOR DE RETIRO SEGURO (PRÓXIMOS 7 DÍAS):</b>\n` +
+        `• 🔒 <b>Reserva Cuentas Madre (7d):</b> <b>$${costoMadres7d.toFixed(2)} USD</b> (${mothers7d.length} cuentas)\n` +
+        `• 👑 <b>Ganancia Gregory (50%):</b> <b>$${cuotaGregory.toFixed(2)} USD</b>\n` +
+        (costoMadres7d > balanceNetoUsd && balanceNetoUsd > 0
+          ? `• 🔴 <i>Alerta: Cuentas madre próximas ($${costoMadres7d.toFixed(2)} USD) superan el margen. Mantén reserva intocable.</i>\n`
+          : (costoMadres7d > 0
+            ? `• 🟡 <i>Retiro Parcial Sugerido: $${retiroParcialSugerido.toFixed(2)} USD (mantén $${costoMadres7d.toFixed(2)} USD para proveedores).</i>\n`
+            : `• 🟢 <i>Sin cuentas madre en 7 días: Puedes retirar hasta $${cuotaGregory.toFixed(2)} USD con seguridad.</i>\n`
+          )
+        ) +
+        `• 📱 <i>Para auditoría completa al instante, envía /retiro en Telegram.</i>\n` +
         `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
         `👉 <a href="https://www.gregoryizquierdo.xyz/#admin">Ver Libro Contable Completo</a>`;
 

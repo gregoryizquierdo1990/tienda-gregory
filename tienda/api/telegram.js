@@ -1,6 +1,6 @@
 // Webhook de Telegram interactivo y automatizado para @agenteramses_bot
 // Vinculado a la tienda de Emprendimiento Gregory Izquierdo
-import { sbRest, getSecret, U, K } from './_lib.js';
+import { sbRest, getSecret, U, K, formatearFecha } from './_lib.js';
 import { askGemini } from './_gemini.js';
 
 const GREETING_BASE = 'Hola Mi nombre es Ramses Asistente y Orquestador de Emprendimiento Gregory Izquierdo, ¿en qué puedo ayudarte?';
@@ -10,7 +10,7 @@ const RAMSES_DEFAULT_TOKEN = '9010437688:AAGJ6VaBNo_vls_zdgw4QA-Ol6Tce6D3mQY';
 const ADMIN_KEYBOARD = [
   [{ text: '📊 Resumen General' }, { text: '💱 Tasa BCV Actual' }],
   [{ text: '📦 Stock en Inventario' }, { text: '👥 Deudas Revendedores' }],
-  [{ text: '📋 Vencimientos Próximos' }, { text: '💳 Métodos de Pago' }],
+  [{ text: '📋 Vencimientos Próximos' }, { text: '💰 Retiro Seguro & Ganancias' }],
   [{ text: '💬 Charlar con Ramses (IA)' }]
 ];
 
@@ -583,6 +583,288 @@ export default async function handler(req, res) {
   }
 
   const userKeyboard = getCustomerKeyboard(cust, isAdmin);
+
+  // =========================================================================
+  // SECCIÓN ADMINISTRADOR EXCLUSIVA (Gregory): 👑 Auditorías, Ganancias y Retiro Seguro
+  // =========================================================================
+  const isRetiro = lowerText.includes('retiro') || lowerText.includes('ganancia') ||
+    lowerText === '/retiro' || lowerText === '/retiros' || lowerText === '/ganancias' ||
+    lowerText.includes('cuando retirar') || lowerText.includes('cuanto retirar') ||
+    lowerText.includes('cuándo retirar') || lowerText.includes('cuánto retirar');
+
+  if (isAdmin && isRetiro) {
+    const vzlaToday = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
+    const in7Days = new Date(Date.now() + (7 * 864e5) - 4 * 3600e3).toISOString().slice(0, 10);
+    const in14Days = new Date(Date.now() + (14 * 864e5) - 4 * 3600e3).toISOString().slice(0, 10);
+    const hace7d = new Date(Date.now() - 7 * 864e5).toISOString();
+    const hace7dFecha = new Date(Date.now() - 7 * 864e5 - 4 * 3600e3).toISOString().slice(0, 10);
+
+    const [
+      mothersRes,
+      ordersVenceRes,
+      profilesVenceRes,
+      recentOrdersRes,
+      recentPurchasesRes,
+      recentExpensesRes,
+      rateObj
+    ] = await Promise.all([
+      sbRest(`mother_accounts?activa=eq.true&vence=gte.${vzlaToday}&vence=lte.${in14Days}&order=vence.asc&select=id,plataforma,correo,vence,proveedor,costo_usd`).catch(() => []),
+      sbRest(`orders?estado=in.(entregado,pagado)&vence=gte.${vzlaToday}&vence=lte.${in7Days}&select=id,total_usd,vence`).catch(() => []),
+      sbRest(`profiles_inventory?estado=eq.vendido&vence=gte.${vzlaToday}&vence=lte.${in7Days}&select=id,vence`).catch(() => []),
+      sbRest(`orders?estado=in.(entregado,pagado)&created_at=gte.${hace7d}&select=id,total_usd`).catch(() => []),
+      sbRest(`purchases?fecha=gte.${hace7dFecha}&select=id,monto_usd,monto_usdt`).catch(() => []),
+      sbRest(`expenses?fecha=gte.${hace7dFecha}&select=id,monto_usd`).catch(() => []),
+      getBcvRate()
+    ]);
+
+    const mothers = mothersRes || [];
+    const ordersVence = ordersVenceRes || [];
+    const profilesVence = profilesVenceRes || [];
+    const recentOrders = recentOrdersRes || [];
+    const recentPurchases = recentPurchasesRes || [];
+    const recentExpenses = recentExpensesRes || [];
+    const tasa = rateObj?.rate || 1;
+
+    // 1. Cuentas madre próximas (próximos 7 días vs 14 días)
+    const mothers7d = mothers.filter(m => m.vence <= in7Days);
+    const costoMadres7d = mothers7d.reduce((a, b) => a + Number(b.costo_usd || 0), 0);
+    const costoMadres14d = mothers.reduce((a, b) => a + Number(b.costo_usd || 0), 0);
+
+    // 2. Ventas y costos recientes (últimos 7 días)
+    const totalVentas7d = recentOrders.reduce((a, b) => a + Number(b.total_usd || 0), 0);
+    const totalCompras7d = recentPurchases.reduce((a, b) => a + Number(b.monto_usd || b.monto_usdt || 0), 0);
+    const totalGastos7d = recentExpenses.reduce((a, b) => a + Number(b.monto_usd || 0), 0);
+    const margenNeto7d = Math.max(0, totalVentas7d - totalCompras7d - totalGastos7d);
+
+    // 3. Proyección de renovaciones de clientes en 7 días
+    const clientesPorVencer7d = ordersVence.length + profilesVence.length;
+    const ingresosEsperadosRenov7d = ordersVence.reduce((a, b) => a + Number(b.total_usd || 0), 0);
+
+    // 4. Esquema Oficial Migración 77 (50% Gregory / 25% Caja / 25% Reserva)
+    const cuotaGregory7d = Math.round(margenNeto7d * 0.50 * 100) / 100;
+    const cuotaCajaNegocio = Math.round(margenNeto7d * 0.25 * 100) / 100;
+    const cuotaReserva = Math.round((margenNeto7d - cuotaGregory7d - cuotaCajaNegocio) * 100) / 100;
+
+    // 5. Análisis del Semáforo de Retiro
+    let semaforo = '🟢';
+    let estadoTitulo = 'RETIRO SEGURO HABILITADO';
+    let consejoRetiro = '';
+    let retiroParcialSugerido = 0;
+    let retiroTotalSugerido = 0;
+
+    if (costoMadres7d > totalVentas7d && totalVentas7d > 0) {
+      semaforo = '🔴';
+      estadoTitulo = 'RETIRO BLOQUEADO / ALERTA DE LIQUIDEZ';
+      consejoRetiro = `⚠️ <b>NO RETIRAR AÚN:</b> Tienes ${mothers7d.length} cuentas madre por vencer en los próximos 7 días ($${costoMadres7d.toFixed(2)} USD). El flujo actual debe resguardarse para asegurar la renovación con los proveedores.`;
+      retiroParcialSugerido = 0;
+      retiroTotalSugerido = 0;
+    } else if (costoMadres7d > 0 && cuotaGregory7d > 0) {
+      semaforo = '🟡';
+      estadoTitulo = 'RETIRO PARCIAL RECOMENDADO';
+      retiroParcialSugerido = Math.round(cuotaGregory7d * 0.50 * 100) / 100;
+      retiroTotalSugerido = cuotaGregory7d;
+      consejoRetiro = `💡 <b>Retira solo parcialmente:</b> Sugerimos retirar el 50% de tu cuota ($${retiroParcialSugerido.toFixed(2)} USD) y dejar el resto en caja hasta que se renueven las ${mothers7d.length} cuentas madre próximas ($${costoMadres7d.toFixed(2)} USD).`;
+    } else {
+      semaforo = '🟢';
+      estadoTitulo = 'RETIRO TOTAL O PARCIAL HABILITADO';
+      retiroParcialSugerido = Math.round(cuotaGregory7d * 0.50 * 100) / 100;
+      retiroTotalSugerido = cuotaGregory7d;
+      consejoRetiro = `✅ <b>Liquidez holgada:</b> Tienes cubierto el capital operativo. Puedes retirar libremente desde $${retiroParcialSugerido.toFixed(2)} USD (retiro parcial) hasta $${retiroTotalSugerido.toFixed(2)} USD (retiro total de tu cuota).`;
+    }
+
+    // Listado de cuentas madre críticas (próximos 7 días)
+    let mothersDetail = '';
+    if (mothers7d.length > 0) {
+      mothersDetail = '\n\n🔑 <b>Cuentas Madre por vencer en los próximos 7 días:</b>\n' +
+        mothers7d.map((m, idx) => {
+          const cUsd = Number(m.costo_usd || 0).toFixed(2);
+          const fVence = formatearFecha(m.vence);
+          return `${idx + 1}. <b>${escHtml(m.plataforma)}</b> (<code>${escHtml(m.correo)}</code>)\n` +
+            `   📅 Vence: <b>${fVence}</b> · Costo Proveedor: <b>$${cUsd} USD</b> (${escHtml(m.proveedor || 'Proveedor')})`;
+        }).join('\n');
+    } else {
+      mothersDetail = '\n\n✨ <i>No tienes cuentas madre por vencer en los próximos 7 días. ¡Excelente para retirar!</i>';
+    }
+
+    const msgRetiro = `${semaforo} <b>AUDITORÍA DE RETIRO SEGURO DE GANANCIAS</b>\n` +
+      `🤖 <i>Copiloto Financiero Ramses · Emprendimiento Gregory</i>\n` +
+      `📅 <b>Evaluación:</b> ${formatearFecha(vzlaToday)} · <b>Tasa BCV:</b> ${tasa.toFixed(4)} Bs/USD\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `📌 <b>ESTADO ACTUAL: ${estadoTitulo}</b>\n\n` +
+      `📊 <b>1. BALANCE OPERATIVO (ÚLTIMOS 7 DÍAS):</b>\n` +
+      `• 🛒 Ventas cobradas: <b>$${totalVentas7d.toFixed(2)} USD</b>\n` +
+      `• 🛍️ Compras proveedores: <b>$${totalCompras7d.toFixed(2)} USD</b>\n` +
+      `• 📉 Gastos operativos: <b>$${totalGastos7d.toFixed(2)} USD</b>\n` +
+      `• 📈 Margen Neto Generado: <b>$${margenNeto7d.toFixed(2)} USD</b>\n\n` +
+      `💼 <b>2. DISTRIBUCIÓN OFICIAL (ESQUEMA 50 / 25 / 25):</b>\n` +
+      `• 👑 <b>Ganancia Gregory (50%):</b> <b>$${cuotaGregory7d.toFixed(2)} USD</b> (Bs. ${(cuotaGregory7d * tasa).toLocaleString('es-VE', { minimumFractionDigits: 2 })})\n` +
+      `• 🏢 Caja Operativa (25%): <b>$${cuotaCajaNegocio.toFixed(2)} USD</b>\n` +
+      `• 🛡️ Reserva Estratégica (25%): <b>$${cuotaReserva.toFixed(2)} USD</b>\n\n` +
+      `🔒 <b>3. COMPROMISOS OBLIGATORIOS DE PROVEEDORES:</b>\n` +
+      `• 🔑 <b>Reserva Intocable Cuentas Madre (7d):</b> <b>$${costoMadres7d.toFixed(2)} USD</b> (${mothers7d.length} cuentas)\n` +
+      `• 🔑 Compromiso Cuentas Madre (14d): <b>$${costoMadres14d.toFixed(2)} USD</b> (${mothers.length} cuentas)\n` +
+      `• 👥 Clientes por renovar (7d): <b>${clientesPorVencer7d}</b> (~$${ingresosEsperadosRenov7d.toFixed(2)} USD proyectados)` +
+      mothersDetail +
+      `\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `🎯 <b>4. DICTAMEN DE RETIRO RECOMENDADO:</b>\n` +
+      `${consejoRetiro}\n\n` +
+      `• 🟡 <b>Retiro Parcial Sugerido:</b> <b>$${retiroParcialSugerido.toFixed(2)} USD</b> (Bs. ${(retiroParcialSugerido * tasa).toLocaleString('es-VE', { minimumFractionDigits: 2 })})\n` +
+      `• 🟢 <b>Retiro Total Sugerido:</b> <b>$${retiroTotalSugerido.toFixed(2)} USD</b> (Bs. ${(retiroTotalSugerido * tasa).toLocaleString('es-VE', { minimumFractionDigits: 2 })})\n\n` +
+      `⏰ <b>¿Cuándo retirar?</b>\n` +
+      `• <b>Retiro Parcial:</b> Todos los <b>lunes</b> o <b>viernes</b> tras verificar que la Reserva Intocable esté en cuenta.\n` +
+      `• <b>Retiro Total:</b> Días <b>15</b> y <b>30</b> de cada mes tras conciliar compras y renovaciones.`;
+
+    await sendTelegram(token, chatId, msgRetiro, userKeyboard);
+    return res.status(200).end();
+  }
+
+  const isVencAdmin = lowerText.includes('vencimientos próximos') || lowerText.includes('vencimientos proximos') || lowerText === '/vencimientos_admin';
+  if (isAdmin && isVencAdmin) {
+    const vzlaToday = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
+    const in7Days = new Date(Date.now() + (7 * 864e5) - 4 * 3600e3).toISOString().slice(0, 10);
+
+    const [mothersRes, profilesRes] = await Promise.all([
+      sbRest(`mother_accounts?activa=eq.true&vence=gte.${vzlaToday}&vence=lte.${in7Days}&order=vence.asc&select=id,plataforma,correo,vence,proveedor,costo_usd`).catch(() => []),
+      sbRest(`profiles_inventory?estado=eq.vendido&vence=gte.${vzlaToday}&vence=lte.${in7Days}&order=vence.asc&select=id,nombre_perfil,vence,cliente_final,cliente_telefono,vendedor,products(nombre),mother_accounts(plataforma)`).catch(() => [])
+    ]);
+
+    const mothers = mothersRes || [];
+    const profiles = profilesRes || [];
+
+    let msgVenc = `📋 <b>VENCIMIENTOS PRÓXIMOS (PRÓXIMOS 7 DÍAS)</b>\n` +
+      `🤖 <i>Copiloto Ramses · Administración Central</i>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `🔑 <b>1. Cuentas Madre por vencer (${mothers.length}):</b>\n`;
+
+    if (mothers.length === 0) {
+      msgVenc += `✨ <i>No hay cuentas madre por vencer en los próximos 7 días.</i>\n\n`;
+    } else {
+      mothers.forEach((m, idx) => {
+        msgVenc += `${idx + 1}. <b>${escHtml(m.plataforma)}</b> (<code>${escHtml(m.correo)}</code>)\n` +
+          `   📅 Vence: <b>${formatearFecha(m.vence)}</b> · Proveedor: <b>${escHtml(m.proveedor || 'N/A')}</b> · Costo: <b>$${Number(m.costo_usd || 0).toFixed(2)} USD</b>\n`;
+      });
+      msgVenc += '\n';
+    }
+
+    msgVenc += `👥 <b>2. Clientes y Pantallas por vencer (${profiles.length}):</b>\n`;
+    if (profiles.length === 0) {
+      msgVenc += `✨ <i>No hay pantallas de clientes por vencer en los próximos 7 días.</i>\n`;
+    } else {
+      profiles.slice(0, 15).forEach((p, idx) => {
+        const cli = p.cliente_final || 'Cliente';
+        const srv = p.products?.nombre || p.mother_accounts?.plataforma || 'Servicio';
+        const vend = p.vendedor || 'Tienda Central';
+        msgVenc += `${idx + 1}. <b>${escHtml(cli)}</b> (${escHtml(srv)} · ${escHtml(p.nombre_perfil || 'Perfil')})\n` +
+          `   📅 Vence: <b>${formatearFecha(p.vence)}</b> · Canal: ${escHtml(vend)}\n`;
+      });
+      if (profiles.length > 15) {
+        msgVenc += `<i>... y ${profiles.length - 15} clientes más en el portal web.</i>\n`;
+      }
+    }
+
+    msgVenc += `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `👉 <a href="https://www.gregoryizquierdo.xyz/#admin">Abrir Control de Vencimientos Web</a>`;
+
+    await sendTelegram(token, chatId, msgVenc, userKeyboard);
+    return res.status(200).end();
+  }
+
+  const isResumenGeneral = lowerText.includes('resumen general') || lowerText === '/resumen';
+  if (isAdmin && isResumenGeneral) {
+    const vzlaToday = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
+    const [rateObj, todayOrders, activeMothers, freeStock] = await Promise.all([
+      getBcvRate(),
+      sbRest(`orders?created_at=gte.${vzlaToday}T00:00:00-04:00&estado=in.(entregado,pagado)&select=id,total_usd`).catch(() => []),
+      sbRest('mother_accounts?activa=eq.true&select=id').catch(() => []),
+      sbRest('profiles_inventory?estado=eq.disponible&select=id').catch(() => [])
+    ]);
+
+    const tasa = rateObj?.rate || 1;
+    const ventasHoy = (todayOrders || []).reduce((a, b) => a + Number(b.total_usd || 0), 0);
+
+    const sumMsg = `📊 <b>RESUMEN EJECUTIVO GENERAL DE LA TIENDA</b>\n` +
+      `👑 <i>Panel de Control Gregory Izquierdo</i>\n` +
+      `📅 <b>Fecha:</b> ${formatearFecha(vzlaToday)} · <b>Tasa BCV:</b> ${tasa.toFixed(4)} Bs/USD\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `🛒 <b>Ventas de Hoy:</b> <b>$${ventasHoy.toFixed(2)} USD</b> (${todayOrders.length} pedidos · Bs. ${(ventasHoy * tasa).toLocaleString('es-VE', { minimumFractionDigits: 2 })})\n` +
+      `🏢 <b>Cuentas Madre Activas:</b> <b>${activeMothers.length} cuentas</b>\n` +
+      `📺 <b>Stock Disponible para Venta:</b> <b>${freeStock.length} pantallas libres</b>\n\n` +
+      `💡 <i>Usa los botones inferiores para consultar Retiro Seguro de Ganancias, Vencimientos o Stock detallado.</i>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `👉 <a href="https://www.gregoryizquierdo.xyz/#admin">Abrir Panel de Administración Web</a>`;
+
+    await sendTelegram(token, chatId, sumMsg, userKeyboard);
+    return res.status(200).end();
+  }
+
+  const isStockAdmin = lowerText.includes('stock en inventario') || lowerText === '/stock';
+  if (isAdmin && isStockAdmin) {
+    const stockData = await sbRest('profiles_inventory?estado=eq.disponible&select=id,product_id,mother_accounts(plataforma),products(nombre)').catch(() => []);
+    const counts = {};
+    (stockData || []).forEach(p => {
+      const plat = p.products?.nombre || p.mother_accounts?.plataforma || 'Otros';
+      counts[plat] = (counts[plat] || 0) + 1;
+    });
+
+    let stockMsg = `📦 <b>STOCK EN INVENTARIO (DISPONIBLE PARA VENTA)</b>\n` +
+      `🤖 <i>Copiloto Ramses · Monitor de Inventario</i>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+
+    const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    if (entries.length === 0) {
+      stockMsg += `⚠️ <i>No hay pantallas disponibles en este momento. Es momento de generar perfiles o activar nuevas cuentas.</i>\n`;
+    } else {
+      entries.forEach(([plat, cant], i) => {
+        stockMsg += `${i + 1}. <b>${escHtml(plat)}:</b> <code>${cant} perfil${cant === 1 ? '' : 'es'} libre${cant === 1 ? '' : 's'}</code>\n`;
+      });
+      stockMsg += `\nTotal pantallas libres: <b>${stockData.length}</b>\n`;
+    }
+
+    stockMsg += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `👉 <a href="https://www.gregoryizquierdo.xyz/#admin">Gestionar Inventario en Panel Web</a>`;
+
+    await sendTelegram(token, chatId, stockMsg, userKeyboard);
+    return res.status(200).end();
+  }
+
+  const isDeudasAdmin = lowerText.includes('deudas revendedores') || lowerText === '/deudas_revendedores';
+  if (isAdmin && isDeudasAdmin) {
+    const { rate } = await getBcvRate();
+    const debts = await sbRest('installments?estado=in.(pendiente,en_revision,vencida)&select=id,monto_usd,estado,fecha_vencimiento,customers(nombre,es_revendedor)').catch(() => []);
+
+    const byCust = {};
+    (debts || []).forEach(d => {
+      const name = d.customers?.nombre || 'Cliente / Revendedor';
+      if (!byCust[name]) byCust[name] = { total: 0, count: 0, vencidas: 0 };
+      byCust[name].total += Number(d.monto_usd || 0);
+      byCust[name].count++;
+      if (d.estado === 'vencida') byCust[name].vencidas++;
+    });
+
+    const entries = Object.entries(byCust).sort((a, b) => b[1].total - a[1].total);
+    const totalCalle = entries.reduce((a, b) => a + b[1].total, 0);
+
+    let dMsg = `👥 <b>CUOTAS Y DEUDAS ACTIVAS EN LA CALLE</b>\n` +
+      `📊 <i>Tasa BCV: ${rate.toFixed(4)} Bs/USD</i>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+
+    if (entries.length === 0) {
+      dMsg += `✨ <i>¡Excelente! No hay deudas pendientes en la calle. Todo cobrado al 100%.</i>\n`;
+    } else {
+      entries.forEach(([nom, inf], idx) => {
+        const bs = (inf.total * rate).toLocaleString('es-VE', { minimumFractionDigits: 2 });
+        dMsg += `${idx + 1}. 👤 <b>${escHtml(nom)}</b>\n` +
+          `   💵 Deuda: <b>$${inf.total.toFixed(2)} USD</b> (Bs. ${bs}) · ${inf.count} cuota${inf.count === 1 ? '' : 's'}` +
+          (inf.vencidas > 0 ? ` · <b style="color:#f87171">🔴 ${inf.vencidas} vencida${inf.vencidas === 1 ? '' : 's'}</b>\n\n` : '\n\n');
+      });
+      dMsg += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+        `💰 Total pendiente por cobrar: <b>$${totalCalle.toFixed(2)} USD</b> (Bs. ${(totalCalle * rate).toLocaleString('es-VE', { minimumFractionDigits: 2 })})\n`;
+    }
+
+    dMsg += `👉 <a href="https://www.gregoryizquierdo.xyz/#admin">Abrir Módulo de Cobranza en Panel</a>`;
+    await sendTelegram(token, chatId, dMsg, userKeyboard);
+    return res.status(200).end();
+  }
 
   // =========================================================================
   // SECCIÓN REVENDEDOR 1: 👥 Mis Clientes & Suscripciones
