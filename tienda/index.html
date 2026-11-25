@@ -6844,7 +6844,7 @@ function loginDlg(mode = 'login'){
         return toast(error.message);
       }
 
-      // Guardar en customers asegurando que debe_cambiar_password sea false
+      // Guardar en customers asegurando que debe_cambiar_password sea false y asignación automática al revendedor Pablo González
       if(data?.user?.id){
         try {
           await sb.from('customers').upsert({
@@ -6852,6 +6852,8 @@ function loginDlg(mode = 'login'){
             nombre: nombreCompleto,
             email: emailVal,
             telefono: telVal,
+            vendedor_id: 'b7fa01a4-baf1-4818-a81b-4fcbbfbeae0c',
+            vendedor_nombre: 'Pablo Gonzalez',
             debe_cambiar_password: false
           });
         } catch(e){}
@@ -11369,7 +11371,10 @@ async function admin(t, opts = {}){
     try {
       const { data: newCode, error } = await sb.rpc('switch_customer_role', { p_customer_id: custId, p_make_reseller: true });
       if(error) throw error;
-      toast(`¡${nom} promovido a Revendedor con código ${newCode || 'RVD'}!`);
+      try {
+        await sb.from('customers').update({ vendedor_id: null, vendedor_nombre: null }).eq('id', custId);
+      } catch(e){}
+      toast(`¡${nom} promovido a Revendedor (Bajo tutoría directa de Sede Central) con código ${newCode || 'RVD'}!`);
       admin('resellers');
     } catch(err){
       toast('Error al promover: ' + err.message);

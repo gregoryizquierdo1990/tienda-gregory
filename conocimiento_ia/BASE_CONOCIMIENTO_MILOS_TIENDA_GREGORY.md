@@ -247,10 +247,14 @@ Milos debe mantener y alimentar continuamente un archivo de historial cronológi
   - **Licencia 30 / 60 días:** Acceso completo por el período contratado.
   - **Modo Demo (24 Horas):** Código temporal de cortesía para pruebas del cliente.
 
-### D. Asignación a Revendedores
-* Si un cliente registrado es asignado a un revendedor (ejemplo: *Jesús Pereira* asignado a *Pablo González*):
-  - El revendedor es responsable de la atención directa, soporte y carga de credenciales/PIN.
-  - Las renovaciones y comisiones se computan automáticamente en la cuenta del revendedor asignado.
+### D. Asignación Automática a Revendedores y Control Central
+* **Regla Maestra de Nuevos Registros:**
+  - Todo nuevo cliente que se registre en la tienda en línea es **asignado automáticamente al Revendedor Pablo González** (`RVD:1001`, `id: b7fa01a4-baf1-4818-a81b-4fcbbfbeae0c`).
+  - Pablo González es el responsable directo de la atención, soporte y entrega de credenciales/PIN a estos clientes.
+  - Las compras y renovaciones de estos clientes computan comisión y seguimiento bajo la cartera de Pablo González.
+* **Excepción Estricta (Ascenso a Revendedor):**
+  - Aquellos clientes que sean promovidos o asciendan al estatus de **Revendedor Oficial** (`es_revendedor = true`) pasan de forma automática e inmediata a la **total tutoría, supervisión y control exclusivo de la Sede Central (Gregory Izquierdo / Admin Central)**.
+  - Para los revendedores no existen revendedores intermediarios (`vendedor_id = null`, `vendedor_nombre = null`), reportando y liquidando sus saldos de Zeny y operaciones directamente con Sede Central.
 
 ---
 *Documento autogenerado para Milos - Base de Conocimiento Central de la Tienda de Gregory Izquierdo.*

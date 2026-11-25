@@ -7026,7 +7026,18 @@ grant execute on function activate_zeny_card(text, text) to authenticated;`;
         });
 
         if (swErr) return toast(swErr.message);
-        toast(`¡Rol actualizado! Nuevo código asignado: ${newCode}`);
+
+        // Si asciende a revendedor, control total de Sede Central (vendedor_id = null)
+        // Si desciende a cliente, asignado a Pablo González
+        try {
+          if (toRev) {
+            await sb.from('customers').update({ vendedor_id: null, vendedor_nombre: null }).eq('id', id);
+          } else {
+            await sb.from('customers').update({ vendedor_id: 'b7fa01a4-baf1-4818-a81b-4fcbbfbeae0c', vendedor_nombre: 'Pablo Gonzalez' }).eq('id', id);
+          }
+        } catch(e){}
+
+        toast(`¡Rol actualizado! Nuevo código asignado: ${newCode} ${toRev ? '(Tutoría: Sede Central)' : '(Asignado a: Pablo Gonzalez)'}`);
         EXTRA.tarjetas(box);
       };
     });
@@ -10391,7 +10402,10 @@ grant execute on function activate_zeny_card(text, text) to authenticated;`;
             try {
               const { data: newCode, error } = await sb.rpc('switch_customer_role', { p_customer_id: sellerId, p_make_reseller: false });
               if (error) throw error;
-              toast(`${nom} revertido a cliente final con código ${newCode || 'CLT'}`);
+              try {
+                await sb.from('customers').update({ vendedor_id: 'b7fa01a4-baf1-4818-a81b-4fcbbfbeae0c', vendedor_nombre: 'Pablo Gonzalez' }).eq('id', sellerId);
+              } catch(e){}
+              toast(`${nom} revertido a cliente final (asignado a Pablo Gonzalez) con código ${newCode || 'CLT'}`);
               EXTRA.resellers(box);
             } catch (e) {
               toast('Error: ' + e.message);
