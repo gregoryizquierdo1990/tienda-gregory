@@ -2959,6 +2959,14 @@ function detectSubdomain(){
 }
 
 async function init(){
+  // Capturar código de referido si viene en la URL (?ref=pablo, ?ref=rvd:1001, etc.)
+  try {
+    const urlRef = new URLSearchParams(window.location.search).get('ref');
+    if (urlRef) {
+      localStorage.setItem('tienda_ref', urlRef.trim().toLowerCase());
+    }
+  } catch(e){}
+
   app.innerHTML=skeleton();
   await loadPublic();
 
@@ -6844,16 +6852,40 @@ function loginDlg(mode = 'login'){
         return toast(error.message);
       }
 
-      // Guardar en customers asegurando que debe_cambiar_password sea false y asignación automática al revendedor Pablo González
+      // Guardar en customers: por defecto Sede Central (vendedor_id: null).
+      // Solo si el usuario ingresó por un enlace de referido (?ref=...) se le asigna a dicho revendedor.
       if(data?.user?.id){
         try {
+          let refSellerId = null;
+          let refSellerNombre = null;
+          const refSaved = (localStorage.getItem('tienda_ref') || '').trim().toLowerCase();
+
+          if (refSaved) {
+            if (refSaved === 'pablo' || refSaved === 'rvd:1001' || refSaved === 'pacun1989@gmail.com') {
+              refSellerId = 'b7fa01a4-baf1-4818-a81b-4fcbbfbeae0c';
+              refSellerNombre = 'Pablo Gonzalez';
+            } else {
+              const { data: revList } = await sb.from('customers')
+                .select('id, nombre, codigo_identificacion')
+                .eq('es_revendedor', true);
+              const found = (revList || []).find(r => 
+                (r.codigo_identificacion && r.codigo_identificacion.toLowerCase() === refSaved) ||
+                (r.nombre && r.nombre.toLowerCase().includes(refSaved))
+              );
+              if (found) {
+                refSellerId = found.id;
+                refSellerNombre = found.nombre;
+              }
+            }
+          }
+
           await sb.from('customers').upsert({
             id: data.user.id,
             nombre: nombreCompleto,
             email: emailVal,
             telefono: telVal,
-            vendedor_id: 'b7fa01a4-baf1-4818-a81b-4fcbbfbeae0c',
-            vendedor_nombre: 'Pablo Gonzalez',
+            vendedor_id: refSellerId,
+            vendedor_nombre: refSellerNombre,
             debe_cambiar_password: false
           });
         } catch(e){}
@@ -7620,11 +7652,11 @@ async function portal(){
         <!-- Enlace de Referido Oficial -->
         <div style="background:rgba(255,183,3,.06);border:1px dashed rgba(255,183,3,.35);padding:12px 14px;border-radius:12px;margin-top:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
           <div>
-            <div style="font-size:.82rem;color:#fde047;font-weight:700">🔗 Tu Enlace de Referido Oficial (Autogestión de Clientes)</div>
-            <div class="mut" style="font-size:.76rem;margin-top:2px">Comparte este enlace con tus clientes. Las compras que hagan directamente en la web se te acreditarán en comisiones de forma automática.</div>
-            <code style="color:#38bdf8;font-size:.82rem;display:inline-block;margin-top:4px">${window.location.origin}/?ref=${encodeURIComponent(S.me?.codigo_identificacion || 'PABLO')}</code>
+            <div style="font-size:.82rem;color:#fde047;font-weight:700">🔗 Tu Enlace de Referido Oficial (Vinculación de Clientes)</div>
+            <div class="mut" style="font-size:.76rem;margin-top:2px">Comparte este enlace con tus clientes. Quienes se registren mediante este enlace quedarán vinculados a tu cartera oficial para seguimiento, atención y autogestión.</div>
+            <code style="color:#38bdf8;font-size:.82rem;display:inline-block;margin-top:4px">${window.location.origin}/?ref=${encodeURIComponent((S.me?.codigo_identificacion || 'pablo').toLowerCase())}</code>
           </div>
-          <button class="g" style="padding:6px 12px;font-size:.78rem;font-weight:700" data-clean-copy="${window.location.origin}/?ref=${encodeURIComponent(S.me?.codigo_identificacion || 'PABLO')}">
+          <button class="g" style="padding:6px 12px;font-size:.78rem;font-weight:700" data-clean-copy="${window.location.origin}/?ref=${encodeURIComponent((S.me?.codigo_identificacion || 'pablo').toLowerCase())}">
             📋 Copiar mi Enlace
           </button>
         </div>

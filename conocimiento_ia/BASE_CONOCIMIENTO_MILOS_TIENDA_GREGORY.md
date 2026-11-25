@@ -252,14 +252,18 @@ Milos debe mantener y alimentar continuamente un archivo de historial cronológi
   - **Licencia 30 / 60 días:** Acceso completo por el período contratado.
   - **Modo Demo (24 Horas):** Código temporal de cortesía para pruebas del cliente.
 
-### D. Asignación Automática a Revendedores y Control Central
-* **Regla Maestra de Nuevos Registros:**
-  - Todo nuevo cliente que se registre en la tienda en línea es **asignado automáticamente al Revendedor Pablo González** (`RVD:1001`, `id: b7fa01a4-baf1-4818-a81b-4fcbbfbeae0c`).
-  - Pablo González es el responsable directo de la atención, soporte y entrega de credenciales/PIN a estos clientes.
-  - Las compras y renovaciones de estos clientes computan comisión y seguimiento bajo la cartera de Pablo González.
-* **Excepción Estricta (Ascenso a Revendedor):**
-  - Aquellos clientes que sean promovidos o asciendan al estatus de **Revendedor Oficial** (`es_revendedor = true`) pasan de forma automática e inmediata a la **total tutoría, supervisión y control exclusivo de la Sede Central (Gregory Izquierdo / Admin Central)**.
-  - Para los revendedores no existen revendedores intermediarios (`vendedor_id = null`, `vendedor_nombre = null`), reportando y liquidando sus saldos de Zeny y operaciones directamente con Sede Central.
+### D. Asignación de Clientes: Modelo Orgánico Sede Central vs. Enlaces de Revendedor (Opción 1)
+* **1. Clientes Orgánicos Web (Sede Central):**
+  - Todo nuevo cliente que se registre directamente en la tienda web (sin enlace de referido) pertenece exclusivamente a **Sede Central** (`vendedor_id = null`, `vendedor_nombre = null`).
+  - Estos clientes autogestionan su pago visualizando las cuentas bancarias oficiales de la tienda (BNC, Pago Móvil, Binance, etc.) y pagan a Sede Central.
+  - El 100% de la ganancia neta se distribuye bajo el esquema oficial: **50% Gregory (Dueño) / 25% Caja Operativa / 25% Reserva Estratégica**.
+  - **No genera comisiones ni compromisos de pago con ningún revendedor.**
+* **2. Clientes de Revendedores (Enlaces de Referido y Venta Directa):**
+  - **Por Enlace de Referido:** Si un cliente ingresa mediante el enlace oficial de un revendedor (ej. `tienda.com/?ref=pablo` o `?ref=RVD:1001`), el sistema detecta el parámetro y asigna automáticamente al cliente a la cartera de ese revendedor.
+  - **Por Venta Directa:** El revendedor cobra a sus clientes a su propio banco / Pago Móvil personal al precio PVP que él decida, y luego entra a la tienda a comprarle a Sede Central a precio mayorista (usando su tarjeta Zeny o saldo).
+* **3. Excepción Estricta (Ascenso a Revendedor):**
+  - Todo usuario que ascienda o sea promovido a **Revendedor Oficial** (`es_revendedor = true`) queda bajo la **total tutoría, supervisión y control exclusivo de la Sede Central (Gregory Izquierdo / Admin)**.
+  - Para los revendedores no existen intermediarios (`vendedor_id = null`, `vendedor_nombre = null`), reportando y operando directamente con Sede Central.
 
 ---
 *Documento autogenerado para Milos - Base de Conocimiento Central de la Tienda de Gregory Izquierdo.*
