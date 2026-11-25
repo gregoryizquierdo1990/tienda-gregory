@@ -430,13 +430,19 @@ export default async function handler(req, res) {
   }
 
   // 7. Acciones de Botones Públicos
-  const isTasa = lowerText === '💱 tasa bcv actual' || lowerText === '💱 tasa bcv & pagos' || lowerText === '/tasa' || lowerText === 'tasa bcv';
+  const isTasa = lowerText === '💱 tasa bcv actual' || lowerText === '💱 tasa bcv & pagos' || lowerText === '/tasa' || lowerText === 'tasa bcv' || lowerText === 'tasas' || lowerText === '/tasas';
   if (isTasa) {
     const { rate, fecha } = await getBcvRate();
-    const rateText = `💵 <b>Tasa Oficial Banco Central de Venezuela (BCV):</b>\n\n` +
-      `<b>1 USD = ${rate.toFixed(4)} Bs</b>\n` +
-      `📅 <i>Fecha: ${escHtml(fecha)}</i>\n\n` +
-      `<i>Esta es la tasa oficial aplicada a todas las compras, recargas y cuotas de la tienda.</i>`;
+    const mcRows = await sbRest('settings?key=eq.mesa_cambio_config&select=value').catch(() => []);
+    const tasaUsdt = Number(mcRows?.[0]?.value?.tasa_usdt_bs || 0);
+    const spreadPct = rate > 0 && tasaUsdt > 0 ? (((tasaUsdt / rate) - 1) * 100).toFixed(1) : '0';
+
+    const rateText = `💱 <b>Tasas en Tiempo Real de la Tienda:</b>\n\n` +
+      `💵 <b>Tasa Oficial BCV:</b> <code>${rate.toFixed(4)} Bs/USD</code>\n` +
+      (tasaUsdt > 0 ? `₮ <b>Tasa USDT (Mesa de Cambio / Binance):</b> <code>${tasaUsdt.toFixed(2)} Bs/USDT</code>\n` : '') +
+      (tasaUsdt > 0 ? `📊 <b>Spread Cambiario:</b> <code>+${spreadPct}%</code>\n` : '') +
+      `📅 <i>Fecha BCV: ${escHtml(fecha)}</i>\n\n` +
+      `<i>Ambas tasas se actualizan automáticamente en tiempo real todos los días en la tienda.</i>`;
     const cust = session?.customer_id ? (await sbRest(`customers?id=eq.${session.customer_id}&limit=1`))?.[0] : null;
     await sendTelegram(token, chatId, rateText, session?.step === 'authenticated' ? getCustomerKeyboard(cust, isAdmin) : null);
     return res.status(200).end();

@@ -48,25 +48,77 @@ export default async function handler(req, res) {
 
   try {
     // =========================================================================
-    // PASO 1: ACTUALIZACIÓN AUTOMÁTICA DE TASA OFICIAL BCV
+    // PASO 1: ACTUALIZACIÓN AUTOMÁTICA DE TASA OFICIAL BCV Y USDT EN TIEMPO REAL
     // =========================================================================
     try {
-      const r = await fetch('https://ve.dolarapi.com/v1/dolares/oficial', { headers: { Accept: 'application/json' } });
+      const r = await fetch('https://ve.dolarapi.com/v1/dolares', { headers: { Accept: 'application/json' } });
       if (r.ok) {
         const j = await r.json();
-        const tasa = Number(j.promedio ?? j.venta ?? j.compra ?? j.price);
-        if (tasa > 0 && Number.isFinite(tasa)) {
-          await sbRest('exchange_rates?on_conflict=fecha', {
-            method: 'POST',
-            headers: { Prefer: 'resolution=merge-duplicates' },
-            body: JSON.stringify({ fecha: hoy, bs_por_usd: tasa, fuente: 'BCV' })
-          });
-          resultados.tasa_bcv_actualizada = true;
-          resultados.tasa_bcv = tasa;
+        if (Array.isArray(j)) {
+          const ofi = j.find(x => x.fuente === 'oficial');
+          const para = j.find(x => x.fuente === 'paralelo');
+          const tasaBcvOfi = Number(ofi?.promedio ?? ofi?.price ?? 0);
+          if (tasaBcvOfi > 0 && Number.isFinite(tasaBcvOfi)) {
+            await sbRest('exchange_rates?on_conflict=fecha', {
+              method: 'POST',
+              headers: { Prefer: 'resolution=merge-duplicates' },
+              body: JSON.stringify({ fecha: hoy, bs_por_usd: tasaBcvOfi, fuente: 'BCV' })
+            });
+            if (ofi?.fechaActualizacion) {
+              const fAct = String(ofi.fechaActualizacion).slice(0, 10);
+              if (fAct && fAct !== hoy && /^\d{4}-\d{2}-\d{2}$/.test(fAct)) {
+                await sbRest('exchange_rates?on_conflict=fecha', {
+                  method: 'POST',
+                  headers: { Prefer: 'resolution=merge-duplicates' },
+                  body: JSON.stringify({ fecha: fAct, bs_por_usd: tasaBcvOfi, fuente: 'BCV' })
+                }).catch(() => {});
+              }
+            }
+            resultados.tasa_bcv_actualizada = true;
+            resultados.tasa_bcv = tasaBcvOfi;
+          }
+
+          // Consultar tasa USDT en vivo (AlCambio Binance P2P con fallback a Paralelo)
+          let usdtPromedio = Number(para?.promedio ?? 0);
+          try {
+            const acR = await fetch('https://api.alcambio.app/graphql', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ query: 'query { getBinanceP2PAverages { sellAverage buyAverage } }' }),
+              signal: AbortSignal.timeout(5000)
+            });
+            if (acR.ok) {
+              const acJ = await acR.json();
+              const acData = acJ?.data?.getBinanceP2PAverages;
+              const p2p = Number(acData?.sellAverage || acData?.buyAverage || 0);
+              if (p2p > 0) usdtPromedio = p2p;
+            }
+          } catch {}
+
+          if (usdtPromedio > 0 && Number.isFinite(usdtPromedio)) {
+            const currentCfgRows = await sbRest('settings?key=eq.mesa_cambio_config&select=value').catch(() => []);
+            const currentVal = currentCfgRows?.[0]?.value || {};
+            const newVal = { ...currentVal, tasa_usdt_bs: Number(usdtPromedio.toFixed(2)) };
+            await sbRest('settings?key=eq.mesa_cambio_config', {
+              method: 'PATCH',
+              body: JSON.stringify({ value: newVal, updated_at: new Date().toISOString() })
+            });
+            const negRows = await sbRest('settings?key=eq.negocio&select=value').catch(() => []);
+            if (negRows?.[0]?.value?.mesa_cambio_config) {
+              const negVal = negRows[0].value;
+              negVal.mesa_cambio_config.tasa_usdt_bs = Number(usdtPromedio.toFixed(2));
+              await sbRest('settings?key=eq.negocio', {
+                method: 'PATCH',
+                body: JSON.stringify({ value: negVal, updated_at: new Date().toISOString() })
+              }).catch(() => {});
+            }
+            resultados.tasa_usdt_actualizada = true;
+            resultados.tasa_usdt = Number(usdtPromedio.toFixed(2));
+          }
         }
       }
     } catch (eTasa) {
-      console.warn('Advertencia actualizando tasa BCV en cron diario:', eTasa.message);
+      console.warn('Advertencia actualizando tasas en cron diario:', eTasa.message);
     }
 
     // =========================================================================

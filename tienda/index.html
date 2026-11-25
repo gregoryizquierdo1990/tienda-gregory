@@ -3027,8 +3027,10 @@ async function init(){
   if (!window._pubCh) {
     const _pubCh = sb.channel('pub'); window._pubCh = _pubCh;
     _pubCh.on('postgres_changes',{event:'*',schema:'public',table:'products'},()=>loadPublic().then(()=>S.view==='home'&&home()))
-    .on('postgres_changes',{event:'*',schema:'public',table:'exchange_rates'},loadPublic).on('postgres_changes',{event:'*',schema:'public',table:'banners'},()=>loadPublic().then(()=>S.view==='home'&&home())).subscribe();
-}
+    .on('postgres_changes',{event:'*',schema:'public',table:'exchange_rates'},loadPublic)
+    .on('postgres_changes',{event:'*',schema:'public',table:'settings'},loadPublic)
+    .on('postgres_changes',{event:'*',schema:'public',table:'banners'},()=>loadPublic().then(()=>S.view==='home'&&home())).subscribe();
+  }
 }
 async function loadPublic(){
   // 1. Deteccion de subdominio de Franquicia
@@ -3090,10 +3092,20 @@ async function loadPublic(){
     S.rateDateRaw = rData?.[0]?.fecha || '';
     S.rateDate = formatBcvDate(S.rateDateRaw);
     S.settings = Object.fromEntries((sData || []).map(x => [x.key, x.value]));
-    const rateStr = S.rate ? `Tasa oficial BCV: ${S.rate.toLocaleString('es-VE')} Bs/USD · ${S.rateDate}` : 'Tasa BCV no disponible';
+    const mcVal = S.settings?.mesa_cambio_config || S.settings?.negocio?.mesa_cambio_config;
+    S.usdtRate = Number(mcVal?.tasa_usdt_bs || 0);
+    const rateStr = S.rate ? (S.usdtRate > 0 ? `BCV: ${S.rate.toLocaleString('es-VE')} Bs · USDT: ${S.usdtRate.toLocaleString('es-VE')} Bs` : `Tasa oficial BCV: ${S.rate.toLocaleString('es-VE')} Bs/USD · ${S.rateDate}`) : 'Tasa BCV no disponible';
     if($('#rate')) $('#rate').textContent = rateStr;
     const hText = $('#heroRateText');
-    if(hText) hText.innerHTML = S.rate ? `Tasa oficial BCV: <b>${S.rate.toLocaleString('es-VE')} Bs/USD</b> <span class="rate-date">· ${esc(S.rateDate)}</span>` : 'Tasa BCV no disponible';
+    if(hText){
+      if(S.rate && S.usdtRate > 0){
+        hText.innerHTML = `💵 BCV: <b>${S.rate.toLocaleString('es-VE')} Bs</b> <span class="rate-date">· ${esc(S.rateDate)}</span> <span style="margin:0 6px;opacity:.5">|</span> ₮ USDT: <b>${S.usdtRate.toLocaleString('es-VE')} Bs</b>`;
+      } else if(S.rate){
+        hText.innerHTML = `Tasa oficial BCV: <b>${S.rate.toLocaleString('es-VE')} Bs/USD</b> <span class="rate-date">· ${esc(S.rateDate)}</span>`;
+      } else {
+        hText.innerHTML = 'Tasa BCV no disponible';
+      }
+    }
     if(!S.franchise && S.settings.negocio && $('#biz')) $('#biz').textContent = S.settings.negocio.nombre;
   };
 
@@ -3847,7 +3859,13 @@ function home(){
     <div class="hero-rate-box" id="heroRateBox">
       <span class="hero-rate-icon">💵</span>
       <div class="hero-rate-text" id="heroRateText">
-        ${S.rate ? `Tasa oficial BCV: <b>${S.rate.toLocaleString('es-VE')} Bs/USD</b> <span class="rate-date">· ${esc(S.rateDate||'')}</span>` : 'Tasa oficial BCV no disponible'}
+        ${(() => {
+          const usdt = S.usdtRate || Number(S.settings?.mesa_cambio_config?.tasa_usdt_bs || S.settings?.negocio?.mesa_cambio_config?.tasa_usdt_bs || 0);
+          if (S.rate && usdt > 0) {
+            return `💵 BCV: <b>${S.rate.toLocaleString('es-VE')} Bs</b> <span class="rate-date">· ${esc(S.rateDate||'')}</span> <span style="margin:0 6px;opacity:.5">|</span> ₮ USDT: <b>${usdt.toLocaleString('es-VE')} Bs</b>`;
+          }
+          return S.rate ? `Tasa oficial BCV: <b>${S.rate.toLocaleString('es-VE')} Bs/USD</b> <span class="rate-date">· ${esc(S.rateDate||'')}</span>` : 'Tasa oficial BCV no disponible';
+        })()}
       </div>
     </div>
     <div class="chips">
@@ -12393,6 +12411,7 @@ function ensurePubChannel(){
   const _pubCh = sb.channel('pub'); window._pubCh = _pubCh;
   _pubCh.on('postgres_changes',{event:'*',schema:'public',table:'products'},()=>loadPublic().then(()=>S.view==='home'&&home()))
     .on('postgres_changes',{event:'*',schema:'public',table:'exchange_rates'},loadPublic)
+    .on('postgres_changes',{event:'*',schema:'public',table:'settings'},loadPublic)
     .on('postgres_changes',{event:'*',schema:'public',table:'banners'},()=>loadPublic().then(()=>S.view==='home'&&home())).subscribe();
   return _pubCh;
 }
