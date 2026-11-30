@@ -3339,10 +3339,12 @@ function productCard(p){
       hasResellerSpecial = true;
     }
   }
+  const rvdBinancePrice = isReseller ? Number(p?.bnpl_config?.precio_revendedor_binance_usd || 0) : 0;
+  const effectiveBinancePrice = (rvdBinancePrice > 0) ? rvdBinancePrice : (p.precio_binance_usd != null && Number(p.precio_binance_usd) > 0 ? Number(p.precio_binance_usd) : 0);
   const isSoloBinance = p.solo_binance === true || /\[?\s*solo\s*binance\s*\]?/i.test((p.nombre || '') + ' ' + (p.descripcion || ''));
-  const hasBinanceSpecial = !isSoloBinance && p.precio_binance_usd != null && Number(p.precio_binance_usd) > 0;
-  if (isSoloBinance && p.precio_binance_usd != null && Number(p.precio_binance_usd) > 0) {
-    effectivePrice = Number(p.precio_binance_usd);
+  const hasBinanceSpecial = !isSoloBinance && effectiveBinancePrice > 0;
+  if (isSoloBinance && effectiveBinancePrice > 0) {
+    effectivePrice = effectiveBinancePrice;
   }
   const hasCuotas = !isSoloBinance && p.permite_cuotas === true;
   const brand = getBrandInfo(p.nombre);
@@ -3379,7 +3381,7 @@ function productCard(p){
        ${badgeHtml}
        ${isSoloBinance ? '<span class="pill" style="font-size:.65rem;background:rgba(240,185,11,.22);color:#f0b90b;border:1px solid rgba(240,185,11,.5);font-weight:800" title="Pago exclusivo en Binance USDT">🟡 SOLO BINANCE USDT</span>' : ''}
        ${hasResellerSpecial ? '<span class="reseller-badge">Precio Revendedor</span>' : ''}
-       ${hasBinanceSpecial ? `<span class="pill" style="font-size:.65rem;background:rgba(240,185,11,.15);color:#f0b90b;border:1px solid rgba(240,185,11,.3);font-weight:700" title="Precio especial con Binance Pay">🟡 Binance: $${Number(p.precio_binance_usd).toFixed(2)} USDT</span>` : ''}
+       ${hasBinanceSpecial ? `<span class="pill" style="font-size:.65rem;background:rgba(240,185,11,.15);color:#f0b90b;border:1px solid rgba(240,185,11,.3);font-weight:700" title="Precio especial con Binance Pay">🟡 Binance${rvdBinancePrice > 0 ? ' RVD' : ''}: $${effectiveBinancePrice.toFixed(2)} USDT</span>` : ''}
        ${hasCuotas ? `<span class="pill" style="font-size:.65rem;background:rgba(0,212,255,.12);color:#00d4ff;border:1px solid rgba(0,212,255,.3);font-weight:700" title="Plan financiado en cuotas quincenales">💳 En Cuotas</span>` : ''}
      </div>
      <h3>${esc(p.nombre)}</h3>
@@ -4452,8 +4454,10 @@ async function buyDlg(id){
   const renderCheckout = () => {
     const selectedMethod = (pmList || []).find(m => m.id === selectedMethodId) || (pmList || [])[0];
     const isBinanceMethod = selectedMethod && (selectedMethod.tipo === 'binance' || /binance/i.test(selectedMethod.nombre || ''));
-    const hasBinanceSpecial = isBinanceMethod && p.precio_binance_usd != null && Number(p.precio_binance_usd) > 0;
-    const currentTotal = hasBinanceSpecial ? Number(p.precio_binance_usd) : totalOriginal;
+    const rvdBinancePrice = isReseller ? Number(p?.bnpl_config?.precio_revendedor_binance_usd || 0) : 0;
+    const effectiveBinancePrice = (rvdBinancePrice > 0) ? rvdBinancePrice : (p.precio_binance_usd != null && Number(p.precio_binance_usd) > 0 ? Number(p.precio_binance_usd) : 0);
+    const hasBinanceSpecial = isBinanceMethod && effectiveBinancePrice > 0;
+    const currentTotal = hasBinanceSpecial ? effectiveBinancePrice : totalOriginal;
 
     const curCuotaInicial = Math.round((currentTotal * (pctInicial / 100)) * 100) / 100;
     const curRestante = Math.round((currentTotal - curCuotaInicial) * 100) / 100;
@@ -4503,9 +4507,9 @@ async function buyDlg(id){
         const icon = getPaymentIcon(m.nombre);
         const displayTitle = m.nombre;
         const isMthBinance = m.tipo === 'binance' || /binance/i.test(m.nombre || '');
-        const binanceSpecial = isMthBinance && p.precio_binance_usd != null && Number(p.precio_binance_usd) > 0;
+        const binanceSpecial = isMthBinance && effectiveBinancePrice > 0;
         const displaySubtitle = binanceSpecial 
-          ? `Precio con Binance: $${Number(p.precio_binance_usd).toFixed(2)} USDT` 
+          ? `Precio con Binance${rvdBinancePrice > 0 ? ' (Revendedor)' : ''}: $${effectiveBinancePrice.toFixed(2)} USDT` 
           : (m.subtitulo || (m.tipo ? m.tipo.replace(/_/g, ' ') : 'Toca para ver los datos bancarios'));
 
         const isAutoBdv = m.tipo === 'pago_movil_bdv' || m.tipo === 'pago_movil_bnc' || /automatizado/i.test(m.nombre || '') || (m.nombre || '').includes('BDV') || (m.nombre || '').includes('BNC');
@@ -4520,7 +4524,7 @@ async function buyDlg(id){
                   ${esc(displayTitle)}
                   ${isAutoBdv ? `<span class="pill" style="font-size:.65rem;background:rgba(0,245,160,.18);color:#00f5a0;margin-left:6px;border:1px solid rgba(0,245,160,.4);font-weight:800">⚡ Liberación Automática</span>` : ''}
                   ${isMthBinance ? `<span class="pill" style="font-size:.65rem;background:rgba(240,185,11,.18);color:#f0b90b;margin-left:6px;border:1px solid rgba(240,185,11,.4);font-weight:800">⚡ Auto-Entrega</span>` : ''}
-                  ${binanceSpecial ? `<span class="pill" style="font-size:.65rem;background:rgba(240,185,11,.15);color:#f0b90b;margin-left:6px;border:1px solid rgba(240,185,11,.3);font-weight:700">$${Number(p.precio_binance_usd).toFixed(2)} USDT</span>` : ''}
+                  ${binanceSpecial ? `<span class="pill" style="font-size:.65rem;background:rgba(240,185,11,.15);color:#f0b90b;margin-left:6px;border:1px solid rgba(240,185,11,.3);font-weight:700">$${effectiveBinancePrice.toFixed(2)} USDT</span>` : ''}
                 </div>
                 <div class="checkout-method-type" style="${isAutoCard ? `color:${autoColor};font-weight:600` : ''}">${esc(displaySubtitle)}</div>
               </div>
