@@ -3339,11 +3339,15 @@ function productCard(p){
       hasResellerSpecial = true;
     }
   }
-  const hasBinanceSpecial = p.precio_binance_usd != null && Number(p.precio_binance_usd) > 0;
-  const hasCuotas = p.permite_cuotas === true;
+  const isSoloBinance = p.solo_binance === true || /\[?\s*solo\s*binance\s*\]?/i.test((p.nombre || '') + ' ' + (p.descripcion || ''));
+  const hasBinanceSpecial = !isSoloBinance && p.precio_binance_usd != null && Number(p.precio_binance_usd) > 0;
+  if (isSoloBinance && p.precio_binance_usd != null && Number(p.precio_binance_usd) > 0) {
+    effectivePrice = Number(p.precio_binance_usd);
+  }
+  const hasCuotas = !isSoloBinance && p.permite_cuotas === true;
   const brand = getBrandInfo(p.nombre);
 
-  const out=!(S.stock[p.id]>0||p.tipo==='servicio'||p.tipo==='gaming'||p.tipo==='recarga_telefonica'), bs=S.cur==='USD'&&S.rate?`<div class="sub">≈ Bs. ${(effectivePrice*S.rate).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>`:'';
+  const out=!(S.stock[p.id]>0||p.tipo==='servicio'||p.tipo==='gaming'||p.tipo==='recarga_telefonica'), bs=(!isSoloBinance && S.cur==='USD'&&S.rate)?`<div class="sub">≈ Bs. ${(effectivePrice*S.rate).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>`:(isSoloBinance ? `<div class="sub" style="color:#f0b90b;font-weight:700">Pago único en Binance USDT</div>` : '');
   
   const isCombo = (p.nombre || '').toLowerCase().includes('combo');
   const isServicio = p.tipo === 'servicio' && !isCombo;
@@ -3373,6 +3377,7 @@ function productCard(p){
      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px">
        <span class="tag" style="${isCombo ? 'background:rgba(244,63,94,.15);color:#fb7185;border-color:rgba(244,63,94,.35)' : ''}">${esc(tagLabel)}</span>
        ${badgeHtml}
+       ${isSoloBinance ? '<span class="pill" style="font-size:.65rem;background:rgba(240,185,11,.22);color:#f0b90b;border:1px solid rgba(240,185,11,.5);font-weight:800" title="Pago exclusivo en Binance USDT">🟡 SOLO BINANCE USDT</span>' : ''}
        ${hasResellerSpecial ? '<span class="reseller-badge">Precio Revendedor</span>' : ''}
        ${hasBinanceSpecial ? `<span class="pill" style="font-size:.65rem;background:rgba(240,185,11,.15);color:#f0b90b;border:1px solid rgba(240,185,11,.3);font-weight:700" title="Precio especial con Binance Pay">🟡 Binance: $${Number(p.precio_binance_usd).toFixed(2)} USDT</span>` : ''}
        ${hasCuotas ? `<span class="pill" style="font-size:.65rem;background:rgba(0,212,255,.12);color:#00d4ff;border:1px solid rgba(0,212,255,.3);font-weight:700" title="Plan financiado en cuotas quincenales">💳 En Cuotas</span>` : ''}
@@ -4186,10 +4191,14 @@ async function buyDlg(id){
         } catch(e) { return { data: [] }; }
       })()
     ]);
-    const pmList = (rawPmList && rawPmList.length > 0) ? rawPmList : DEFAULT_PAYMENT_METHODS;
+    const isSoloBinance = p.solo_binance === true || /\[?\s*solo\s*binance\s*\]?/i.test((p.nombre || '') + ' ' + (p.descripcion || ''));
+    const rawList = (rawPmList && rawPmList.length > 0) ? rawPmList : DEFAULT_PAYMENT_METHODS;
+    const pmList = isSoloBinance
+      ? rawList.filter(m => m.tipo === 'binance' || /binance/i.test(m.nombre || ''))
+      : rawList;
 
   const hasActiveCard = userCard && userCard.estado === 'activa';
-  const availZeny = Math.max(0, Number(S.me?.zeny_balance || 0) + (h || []).reduce((a, x) => a + Number(x.monto), 0));
+  const availZeny = isSoloBinance ? 0 : Math.max(0, Number(S.me?.zeny_balance || 0) + (h || []).reduce((a, x) => a + Number(x.monto), 0));
   const maxZeny = Math.min(availZeny, Number(p.precio_usd));
   let currentStep = 'method'; // 'method' (Paso 1) o 'details' (Paso 2)
   let payPlan = 'contado'; // 'contado' o 'cuotas'
@@ -4270,7 +4279,7 @@ async function buyDlg(id){
   }
 
   // Línea de Crédito para Revendedores Autorizados
-  const isResellerWithCredit = isReseller && !isCentralOnly && S.me?.credito_activo === true && Number(S.me?.limite_credito || 0) > 0;
+  const isResellerWithCredit = !isSoloBinance && isReseller && !isCentralOnly && S.me?.credito_activo === true && Number(S.me?.limite_credito || 0) > 0;
   const usedResellerCredit = (myDebts || []).reduce((acc, cur) => acc + Number(cur.monto_usd || 0), 0);
   const creditLimit = Number(S.me?.limite_credito || 0);
   const availCredit = Math.max(0, creditLimit - usedResellerCredit);
