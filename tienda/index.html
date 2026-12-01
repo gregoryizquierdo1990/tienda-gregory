@@ -3414,8 +3414,23 @@ function productCard(p){
    NUNCA incluye los precios mayoristas. El PVP por defecto es el precio público de la tienda;
    cada revendedor puede editarlo (se guarda en este dispositivo/navegador). */
 const pvpKey = () => 'gi_pvp_' + (S.user?.id || 'anon');
-function loadMyPvp(){ try{ return JSON.parse(localStorage.getItem(pvpKey()) || '{}') || {}; }catch(e){ return {}; } }
-function saveMyPvp(o){ try{ localStorage.setItem(pvpKey(), JSON.stringify(o)); return true; }catch(e){ return false; } }
+/* Los PVP viven en customers.pvp_config (migracion_81): te siguen en cualquier dispositivo.
+   localStorage queda como respaldo y para recuperar lo guardado antes de esta versión. */
+function loadMyPvp(){
+  const db = S.me?.pvp_config;
+  if(db && typeof db === 'object' && Object.keys(db).length) return db;
+  try{ return JSON.parse(localStorage.getItem(pvpKey()) || '{}') || {}; }catch(e){ return {}; }
+}
+async function saveMyPvp(o){
+  try{ localStorage.setItem(pvpKey(), JSON.stringify(o)); }catch(e){}
+  if(!S.user?.id) return false;
+  try{
+    const { error } = await sb.from('customers').update({ pvp_config: o }).eq('id', S.user.id);
+    if(error) throw error;
+    if(S.me) S.me.pvp_config = o;
+    return true;
+  }catch(e){ console.warn('No se pudo guardar el PVP en la cuenta:', e); return false; }
+}
 function productIsAvailable(p){
   if(S.franchise && (p.es_exclusivo_central || p.tipo === 'gaming' || p.tipo === 'recarga_telefonica')) return false;
   return !!(S.stock[p.id] > 0 || p.tipo === 'servicio' || p.tipo === 'gaming' || p.tipo === 'recarga_telefonica');
@@ -3479,7 +3494,7 @@ function openCatalogCopyDlg(){
   }).join('');
   $('#dlgBody').innerHTML = `
     <h3 style="margin:0 0 6px">📋 Lista Oficial para Clientes</h3>
-    <p class="mut" style="margin:0 0 10px;font-size:.82rem;line-height:1.5">Fija el PVP que cobrarás a tus clientes por cada servicio (tú decides). El mensaje que se copia <b>nunca</b> muestra tus precios mayoristas. Bs a la tasa BCV del día${Number(S.rate) > 0 ? ': <b>' + fmtBs(S.rate) + '</b>' : ' (no disponible ahora)'}. Tus precios se guardan en este dispositivo.</p>
+    <p class="mut" style="margin:0 0 10px;font-size:.82rem;line-height:1.5">Fija el PVP que cobrarás a tus clientes por cada servicio (tú decides). El mensaje que se copia <b>nunca</b> muestra tus precios mayoristas. Bs a la tasa BCV del día${Number(S.rate) > 0 ? ': <b>' + fmtBs(S.rate) + '</b>' : ' (no disponible ahora)'}. Tus precios se guardan en tu cuenta y te siguen en cualquier dispositivo.</p>
     <div style="max-height:46vh;overflow:auto;border:1px solid rgba(255,255,255,.08);border-radius:10px">
       <table style="width:100%;border-collapse:collapse;font-size:.8rem">
         <thead><tr class="mut" style="text-align:left;position:sticky;top:0;background:rgba(7,19,38,.97)"><th style="padding:6px 8px">Servicio</th><th style="padding:6px 8px;text-align:right">Tu costo<br><span style="font-weight:400;font-size:.66rem">(privado)</span></th><th style="padding:6px 8px;text-align:right">PVP tienda</th><th style="padding:6px 8px">Tu PVP (USD)</th></tr></thead>
@@ -3502,18 +3517,18 @@ function openCatalogCopyDlg(){
     if(w) w.textContent = (Number(i.value) > 0 && Number(i.value) < Number(i.dataset.cost)) ? '⚠️ por debajo de tu costo' : '';
   };
   $('#dlgBody').querySelectorAll('[data-pvp]').forEach(i => { warn(i); i.oninput = () => warn(i); });
-  $('#btnPvpReset').onclick = () => {
-    saveMyPvp({});
+  $('#btnPvpReset').onclick = async () => {
+    await saveMyPvp({});
     openCatalogCopyDlg();
   };
   $('#btnPvpCopy').onclick = async () => {
     const map = readMap();
-    saveMyPvp(map);
+    const saved = await saveMyPvp(map);
     const text = buildCatalogMessage(map);
     try{
       if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); }
       else { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
-      toast('✅ Lista copiada. Pégala en tus grupos o estados de WhatsApp.');
+      toast(saved ? '✅ Lista copiada. Pégala en tus grupos o estados de WhatsApp.' : '✅ Lista copiada. (Tus precios quedaron solo en este dispositivo: no se pudo guardar en tu cuenta.)');
     }catch(e){
       $('#dlgBody').innerHTML = '<h3>Copia el mensaje</h3><textarea readonly style="width:100%;height:46vh;border-radius:10px;padding:10px">' + esc(text) + '</textarea><div style="text-align:right;margin-top:10px"><button class="g" onclick="dlg.close()">Cerrar</button></div>';
     }
