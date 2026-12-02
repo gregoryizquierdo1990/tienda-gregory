@@ -1,13 +1,14 @@
 # 🤝 DIRECTORIO DE REVENDEDORES Y MONEDEROS ZENY
 ## Tienda Digital Gregory Izquierdo - Memoria Operativa para Milos
-**Última Sincronización:** 25/11/2026 01:02:16  
+**Última Sincronización:** 02/12/2026 13:08:49  
 
 ---
 
-## 👥 1. REVENDEDORES OFICIALES REGISTRADOS (6)
+## 👥 1. REVENDEDORES OFICIALES REGISTRADOS (7)
 
 | Código | Nombre | Teléfono | Correo Electrónico | Saldo Zeny (ZP) | Límite Crédito | Estado |
 | :--- | :--- | :---: | :--- | :---: | :---: | :---: |
+| **RVD:1006** | **Fernando** | 04129204788 | `584129204788@cliente.gregoryizquierdo.xyz` | **$0.00 ZP** | $10.00 | 🟢 Activo |
 | **RVD:1005** | **Daniel Rivas** | 04128378567 | `fedrix1503@gmail.com` | **$0.00 ZP** | $10.00 | 🟢 Activo |
 | **RVD:DEMO** | **Vendedor / Revendedor Demo** | 04120000002 | `vendedor.prueba@gregoryizquierdo.xyz` | **$50.00 ZP** | $100.00 | 🟢 Activo |
 | **RVD:1003** | **Nelson Bustamante Navarro** | 584120266710 | `nbustamantenavarro@gmail.com` | **$0.76 ZP** | $10.00 | 🟢 Activo |

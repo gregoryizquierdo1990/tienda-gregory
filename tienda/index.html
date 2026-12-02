@@ -2069,6 +2069,7 @@ async function openPayResellerDebtModal(opts = {}) {
       } else {
         console.warn('Fallback pago de deuda directo:', rpcErr?.message);
         if(selMetodo === 'zeny') {
+          // El trigger t_ledger/apply_ledger ajusta customers.zeny_balance al insertar ledger aprobado
           await sb.from('zeny_ledger').insert({
             customer_id: S.user.id,
             tipo: 'compra',
@@ -2076,9 +2077,6 @@ async function openPayResellerDebtModal(opts = {}) {
             estado: 'aprobado',
             referencia: `Pago de Crédito Mayorista: ${servicioNombre} (${clienteNombre})`
           });
-          await sb.from('customers').update({
-            zeny_balance: Math.max(0, zenyBal - mUsd)
-          }).eq('id', S.user.id);
           await sb.from('installments').update({
             estado: 'pagada',
             pagada_at: new Date().toISOString()
@@ -3321,10 +3319,163 @@ function getBrandInfo(nombre = ''){
   return { name: 'Oficial', color: '#00d4ff', bg: 'rgba(0,212,255,0.2)' };
 }
 function skeleton(){ return '<div class="hero"><div class="sk" style="min-height:120px;border:0"></div></div><div class="pgrid">'+'<div class="sk"></div>'.repeat(6)+'</div>'; }
-function productCard(p){
-  const isReseller = S.me?.es_revendedor === true;
+function getResellerCustomPvpMap(){
+  try {
+    const key = 'rvd_custom_pvp_' + (S.user?.id || 'guest');
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : {};
+  } catch { return {}; }
+}
+function saveResellerCustomPvpMap(map){
+  try {
+    const key = 'rvd_custom_pvp_' + (S.user?.id || 'guest');
+    localStorage.setItem(key, JSON.stringify(map || {}));
+  } catch {}
+}
+function getResellerWholesalePrice(p){
   const isCentralOnly = p.es_exclusivo_central === true || p.tipo === 'gaming' || p.tipo === 'recarga_telefonica';
-  const originalPrice = Number(p.precio_usd);
+  const orig = Number(p.precio_usd || 0);
+  if(isCentralOnly) return orig;
+  if(p.precio_revendedor_usd != null && Number(p.precio_revendedor_usd) > 0) return Number(p.precio_revendedor_usd);
+  const niveles = typeof getNivelesConfig === 'function' ? getNivelesConfig() : {};
+  const descRev = Number(niveles?.revendedor?.descuento || 15);
+  return Math.round((orig * (1 - descRev / 100)) * 100) / 100;
+}
+function openResellerPvpModal(){
+  const prods = (S.products || []).filter(p => p.activo !== false);
+  const customMap = getResellerCustomPvpMap();
+  const bcv = Number(S.rate || 0);
+  const renderRows = (q = '') => {
+    const ql = q.trim().toLowerCase();
+    const filtered = prods.filter(p => !ql || (p.nombre || '').toLowerCase().includes(ql) || (p.categoria || '').toLowerCase().includes(ql));
+    return filtered.map(p => {
+      const costo = getResellerWholesalePrice(p);
+      const savedPvp = customMap[p.id] != null ? Number(customMap[p.id]) : Number(p.precio_usd || 0);
+      const bsVal = bcv > 0 ? (savedPvp * bcv).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
+      const ganancia = savedPvp - costo;
+      const gColor = ganancia >= 0 ? '#4ade80' : '#f87171';
+      return `
+        <div class="rvd-pvp-row" data-pid="${p.id}" style="display:grid;grid-template-columns:1fr 90px 100px 90px;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.07);font-size:.78rem">
+          <div>
+            <b style="color:#fff">${esc(p.nombre)}</b>
+            <div class="mut" style="font-size:.68rem">Costo RVD: $${costo.toFixed(2)}</div>
+          </div>
+          <div style="text-align:right">
+            <input type="number" step="0.01" min="0" class="rvd-pvp-inp" data-pid="${p.id}" data-cost="${costo}" value="${savedPvp.toFixed(2)}" style="width:82px;padding:4px 6px;border-radius:8px;border:1px solid rgba(56,189,248,.4);background:rgba(15,23,42,.9);color:#fff;font-weight:800;text-align:right;font-size:.8rem">
+          </div>
+          <div class="rvd-pvp-bs" style="text-align:right;color:#94a3b8;font-size:.72rem">
+            ${bcv > 0 ? `Bs. ${bsVal}` : '—'}
+          </div>
+          <div class="rvd-pvp-profit" style="text-align:right;font-weight:800;color:${gColor}">
+            ${ganancia >= 0 ? '+' : ''}$${ganancia.toFixed(2)}
+          </div>
+        </div>
+      `;
+    }).join('');
+  };
+
+  $('#dlgBody').innerHTML = `
+    <div style="max-width:680px;margin:auto">
+      <h3 style="margin:0 0 4px;color:#4ade80;display:flex;align-items:center;gap:8px">
+        <span>📋</span> Mi Catálogo PVP para WhatsApp
+      </h3>
+      <p class="mut" style="font-size:.78rem;margin:0 0 12px">
+        Personaliza libremente el precio en <b>USD</b> que cobras a tus clientes. Al copiar la lista para WhatsApp, se mostrará <b>únicamente tu precio al cliente (USD y Bs a tasa BCV: ${bcv ? bcv.toLocaleString('es-VE') + ' Bs' : 'N/A'})</b> ocultando tus costos mayoristas.
+      </p>
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        <input id="rvdPvpSearch" type="search" placeholder="Buscar servicio…" style="flex:1;min-width:180px;padding:7px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(15,23,42,.8);color:#fff;font-size:.82rem">
+        <button type="button" class="g" id="btnRvdPvpReset" style="font-size:.74rem;padding:6px 10px;color:#fbbf24;border-color:rgba(251,191,36,.35)">🔄 Restablecer Sugeridos</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 90px 100px 90px;gap:8px;padding:6px 10px;background:rgba(255,255,255,.05);border-radius:8px 8px 0 0;font-size:.7rem;font-weight:800;color:#94a3b8;text-transform:uppercase">
+        <div>Servicio</div>
+        <div style="text-align:right">Tu PVP ($)</div>
+        <div style="text-align:right">En Bs (BCV)</div>
+        <div style="text-align:right">Ganancia</div>
+      </div>
+      <div id="rvdPvpList" style="max-height:340px;overflow-y:auto;border:1px solid rgba(255,255,255,.08);border-radius:0 0 10px 10px;background:rgba(7,19,38,.6)">
+        ${renderRows('')}
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+        <button type="button" id="btnRvdCopyWaList" style="flex:1;min-width:220px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;padding:11px 16px;border-radius:10px;font-weight:800;font-size:.86rem;cursor:pointer">
+          📋 Copiar Catálogo Completo para WhatsApp
+        </button>
+        <button type="button" class="g" onclick="$('#dlg').close()" style="padding:10px 16px;border-radius:10px;font-size:.82rem">Cerrar</button>
+      </div>
+    </div>
+  `;
+  $('#dlg').showModal();
+
+  const bindInputs = () => {
+    $('#rvdPvpList').querySelectorAll('.rvd-pvp-inp').forEach(inp => {
+      inp.oninput = () => {
+        const pid = inp.getAttribute('data-pid');
+        const cost = Number(inp.getAttribute('data-cost') || 0);
+        const val = Math.max(0, Number(inp.value || 0));
+        customMap[pid] = val;
+        saveResellerCustomPvpMap(customMap);
+        const row = inp.closest('.rvd-pvp-row');
+        const bsEl = row.querySelector('.rvd-pvp-bs');
+        const profEl = row.querySelector('.rvd-pvp-profit');
+        if (bsEl) bsEl.textContent = bcv > 0 ? 'Bs. ' + (val * bcv).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
+        const gan = val - cost;
+        if (profEl) {
+          profEl.style.color = gan >= 0 ? '#4ade80' : '#f87171';
+          profEl.textContent = (gan >= 0 ? '+' : '') + '$' + gan.toFixed(2);
+        }
+        if (S.modoCliente) renderGrid();
+      };
+    });
+  };
+  bindInputs();
+
+  $('#rvdPvpSearch').oninput = (e) => {
+    $('#rvdPvpList').innerHTML = renderRows(e.target.value);
+    bindInputs();
+  };
+
+  $('#btnRvdPvpReset').onclick = () => {
+    for (const k of Object.keys(customMap)) delete customMap[k];
+    saveResellerCustomPvpMap(customMap);
+    $('#rvdPvpList').innerHTML = renderRows($('#rvdPvpSearch').value || '');
+    bindInputs();
+    if (S.modoCliente) renderGrid();
+    toast('🔄 Precios restablecidos al PVP sugerido de la tienda.');
+  };
+
+  $('#btnRvdCopyWaList').onclick = async () => {
+    const groups = {};
+    for (const p of prods) {
+      const cat = p.categoria || 'Servicios Digitales';
+      if (!groups[cat]) groups[cat] = [];
+      groups[cat].push(p);
+    }
+    let msg = `🍿 *CATÁLOGO OFICIAL DE STREAMING Y SERVICIOS*\n`;
+    if (bcv > 0) msg += `💱 *Tasa BCV del día:* ${bcv.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs/USD\n`;
+    msg += `⚡ *Entrega rápida · Garantía incluida*\n\n`;
+    for (const [cat, items] of Object.entries(groups)) {
+      msg += `📌 *${cat.toUpperCase()}*\n`;
+      for (const p of items) {
+        const pvp = customMap[p.id] != null ? Number(customMap[p.id]) : Number(p.precio_usd || 0);
+        const bsTxt = bcv > 0 ? ` _(Bs. ${(pvp * bcv).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})_` : '';
+        msg += `• ${p.nombre}: *$${pvp.toFixed(2)}*${bsTxt}\n`;
+      }
+      msg += `\n`;
+    }
+    msg += `📲 *¡Escríbeme al privado para activar tu pantalla ahora!*`;
+    try {
+      await navigator.clipboard.writeText(msg);
+      toast('✅ ¡Catálogo PVP copiado! Ya puedes pegarlo en WhatsApp.');
+    } catch {
+      prompt('Copia tu catálogo para WhatsApp:', msg);
+    }
+  };
+}
+function productCard(p){
+  const realIsReseller = S.me?.es_revendedor === true;
+  const isReseller = realIsReseller && !S.modoCliente;
+  const isCentralOnly = p.es_exclusivo_central === true || p.tipo === 'gaming' || p.tipo === 'recarga_telefonica';
+  const customMap = (realIsReseller && S.modoCliente) ? getResellerCustomPvpMap() : {};
+  const originalPrice = (realIsReseller && S.modoCliente && customMap[p.id] != null) ? Number(customMap[p.id]) : Number(p.precio_usd);
   let effectivePrice = originalPrice;
   let hasResellerSpecial = false;
 
@@ -3342,7 +3493,7 @@ function productCard(p){
   const rvdBinancePrice = isReseller ? Number(p?.bnpl_config?.precio_revendedor_binance_usd || 0) : 0;
   const effectiveBinancePrice = (rvdBinancePrice > 0) ? rvdBinancePrice : (p.precio_binance_usd != null && Number(p.precio_binance_usd) > 0 ? Number(p.precio_binance_usd) : 0);
   const isSoloBinance = p.solo_binance === true || /\[?\s*solo\s*binance\s*\]?/i.test((p.nombre || '') + ' ' + (p.descripcion || ''));
-  const hasBinanceSpecial = !isSoloBinance && effectiveBinancePrice > 0;
+  const hasBinanceSpecial = !isSoloBinance && !S.modoCliente && effectiveBinancePrice > 0;
   if (isSoloBinance && effectiveBinancePrice > 0) {
     effectivePrice = effectiveBinancePrice;
   }
@@ -3884,6 +4035,14 @@ function home(){
           🎨 Diseñador de Flyers
         </button>
       ` : ''}
+      ${S.me?.es_revendedor ? `
+        <button type="button" class="g" id="btnToggleModoCliente" style="background:${S.modoCliente ? 'rgba(56,189,248,.22)' : 'rgba(255,255,255,.06)'};border-color:${S.modoCliente ? '#38bdf8' : 'rgba(255,255,255,.2)'};color:${S.modoCliente ? '#38bdf8' : '#cbd5e1'};font-weight:700;padding:4px 10px;font-size:.74rem;display:inline-flex;align-items:center;gap:4px">
+          ${S.modoCliente ? '👁️ Modo Cliente: ACTIVO (Costos Ocultos)' : '👁️ Modo Cliente (Ocultar Costos)'}
+        </button>
+        <button type="button" class="g" id="btnHeroCustomCatalog" style="background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.45);color:#4ade80;font-weight:700;padding:4px 10px;font-size:.74rem;display:inline-flex;align-items:center;gap:4px">
+          📋 Mi Catálogo PVP WhatsApp
+        </button>
+      ` : ''}
     </div>
     <input id="q" class="search" type="search" placeholder="Buscar servicio…" value="${esc(S.q||'')}" aria-label="Buscar servicio" autocomplete="off">
   </section>
@@ -3920,6 +4079,19 @@ function home(){
   $('#q').oninput = e=>{S.q=e.target.value;renderGrid();};
   if($('#btnHeroGoldBadge')) $('#btnHeroGoldBadge').onclick = () => showFranchiseCertificate(S.franchise);
   if($('#btnHeroOpenFlyer')) $('#btnHeroOpenFlyer').onclick = () => openFlyerDesignerModal();
+  if($('#btnToggleModoCliente')) $('#btnToggleModoCliente').onclick = () => {
+    S.modoCliente = !S.modoCliente;
+    const btn = $('#btnToggleModoCliente');
+    if (btn) {
+      btn.textContent = S.modoCliente ? '👁️ Modo Cliente: ACTIVO (Costos Ocultos)' : '👁️ Modo Cliente (Ocultar Costos)';
+      btn.style.background = S.modoCliente ? 'rgba(56,189,248,.22)' : 'rgba(255,255,255,.06)';
+      btn.style.borderColor = S.modoCliente ? '#38bdf8' : 'rgba(255,255,255,.2)';
+      btn.style.color = S.modoCliente ? '#38bdf8' : '#cbd5e1';
+    }
+    renderGrid();
+    toast(S.modoCliente ? '👁️ Modo Cliente activado: tus costos mayoristas están ocultos.' : '💼 Modo Revendedor restaurado.');
+  };
+  if($('#btnHeroCustomCatalog')) $('#btnHeroCustomCatalog').onclick = () => openResellerPvpModal();
   if($('#btnEnterDemoAdmin')){
     $('#btnEnterDemoAdmin').onclick = async () => {
       if(S.isAdmin){
@@ -4201,12 +4373,9 @@ async function buyDlg(id){
 
   const hasActiveCard = userCard && userCard.estado === 'activa';
   const availZeny = isSoloBinance ? 0 : Math.max(0, Number(S.me?.zeny_balance || 0) + (h || []).reduce((a, x) => a + Number(x.monto), 0));
-  const maxZeny = Math.min(availZeny, Number(p.precio_usd));
   let currentStep = 'method'; // 'method' (Paso 1) o 'details' (Paso 2)
   let payPlan = 'contado'; // 'contado' o 'cuotas'
   let selectedMethodId = (pmList && pmList.length > 0) ? pmList[0].id : null;
-  // Regla automática: si el cliente o revendedor tiene saldo Zeny suficiente para cubrir el total, aplicar por defecto para despacho inmediato
-  let appliedZeny = (availZeny >= Number(p.precio_usd)) ? Number(p.precio_usd) : 0;
   let paySplit = 'unico'; // 'unico' o 'mixto'
   let splitM1Id = (pmList && pmList.length > 0) ? pmList[0].id : null;
   let splitM2Id = (pmList && pmList.length > 1) ? pmList[1].id : splitM1Id;
@@ -4221,6 +4390,25 @@ async function buyDlg(id){
   const isCombo = (p.nombre || '').toLowerCase().includes('combo');
   const isServicio = p.tipo === 'servicio' && !isCombo;
   const isRechargeService = isGaming || isTelecom;
+
+  // Calculos de precio (Minorista o Mayorista si es Revendedor)
+  const isReseller = S.me?.es_revendedor === true;
+  const isCentralOnly = p.es_exclusivo_central === true || isGaming || isTelecom;
+  const standardPrice = Number(p.precio_usd);
+  let totalOriginal = standardPrice;
+  if(!isCentralOnly && isReseller){
+    if(p.precio_revendedor_usd != null && Number(p.precio_revendedor_usd) > 0){
+      totalOriginal = Number(p.precio_revendedor_usd);
+    } else {
+      const niveles = typeof getNivelesConfig === 'function' ? getNivelesConfig() : {};
+      const descRev = Number(niveles?.revendedor?.descuento || 15);
+      totalOriginal = Math.round((standardPrice * (1 - descRev / 100)) * 100) / 100;
+    }
+  }
+
+  const maxZeny = Math.min(availZeny, totalOriginal);
+  // Regla automática: si el cliente o revendedor tiene saldo Zeny suficiente para cubrir el total (precio correcto), aplicar por defecto
+  let appliedZeny = (availZeny >= totalOriginal) ? totalOriginal : 0;
 
   const syncRecharge = () => {
     const elPlayer = $('#recPlayerId');
@@ -4265,27 +4453,6 @@ async function buyDlg(id){
     return true;
   };
 
-  // Calculos de precio (Minorista o Mayorista si es Revendedor)
-  const isReseller = S.me?.es_revendedor === true;
-  const isCentralOnly = p.es_exclusivo_central === true || isGaming || isTelecom;
-  const standardPrice = Number(p.precio_usd);
-  let totalOriginal = standardPrice;
-  if(!isCentralOnly && isReseller){
-    if(p.precio_revendedor_usd != null && Number(p.precio_revendedor_usd) > 0){
-      totalOriginal = Number(p.precio_revendedor_usd);
-    } else {
-      const niveles = typeof getNivelesConfig === 'function' ? getNivelesConfig() : {};
-      const descRev = Number(niveles?.revendedor?.descuento || 15);
-      totalOriginal = Math.round((standardPrice * (1 - descRev / 100)) * 100) / 100;
-    }
-  }
-
-  // Línea de Crédito para Revendedores Autorizados
-  const isResellerWithCredit = !isSoloBinance && isReseller && !isCentralOnly && S.me?.credito_activo === true && Number(S.me?.limite_credito || 0) > 0;
-  const usedResellerCredit = (myDebts || []).reduce((acc, cur) => acc + Number(cur.monto_usd || 0), 0);
-  const creditLimit = Number(S.me?.limite_credito || 0);
-  const availCredit = Math.max(0, creditLimit - usedResellerCredit);
-  const canBuyOnCredit = isResellerWithCredit && availCredit >= totalOriginal;
   let clientFinalName = '';
 
   // Parametros de cuotas (definidos para compatibilidad de calculo de fallback)
@@ -4705,20 +4872,29 @@ async function buyDlg(id){
                   </div>
                 </div>
               ` : ''}
-              ${hasActiveCard && availZeny >= totalToPayToday ? `
+              ${(() => {
+                const cardDescPct = hasActiveCard ? Number(userCard.descuento_porcentaje || 5) : 0;
+                const cardDiscountedTotal = (hasActiveCard && cardDescPct > 0)
+                  ? Math.round((totalToPayToday * (1 - cardDescPct / 100)) * 100) / 100
+                  : totalToPayToday;
+                const showCardBox = hasActiveCard && payPlan !== 'cuotas' && availZeny >= cardDiscountedTotal;
+                if (!showCardBox) return '';
+                const ahorro = Math.max(0, totalToPayToday - cardDiscountedTotal);
+                return `
                 <div style="margin:12px 0;padding:12px 14px;background:linear-gradient(135deg,rgba(212,175,55,.12),rgba(5,7,12,.9));border:1.5px solid rgba(234,179,8,.45);border-radius:14px">
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
                     <span style="font-size:.78rem;font-weight:800;color:#fde047;letter-spacing:1px">💳 PAGO CON TARJETA ZENY</span>
-                    <span class="pill" style="font-size:.65rem;background:rgba(234,179,8,.2);color:#fde047">Activa</span>
+                    <span class="pill" style="font-size:.65rem;background:rgba(234,179,8,.2);color:#fde047;font-weight:800">-${cardDescPct}% DTO. EXCLUSIVO</span>
                   </div>
-                  <div style="font-size:.82rem;color:#e2e8f0;margin-bottom:10px">
+                  <div style="font-size:.82rem;color:#e2e8f0;margin-bottom:8px">
                     N°: <b>${esc(userCard.numero_tarjeta)}</b> · Titular: <b>${esc(userCard.nombre_titular)}</b>
                   </div>
-                  <button id="coPayCardDirectBtn" type="button" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;font-weight:800;padding:10px;border-radius:10px;box-shadow:0 4px 14px rgba(245,158,11,.4)">
-                    ⚡ Pagar $${totalToPayToday.toFixed(2)} USD con mi Tarjeta Zeny
+                  ${ahorro > 0 ? `<div style="font-size:.76rem;color:#86efac;margin-bottom:8px">✨ Descuento exclusivo por pago total con Tarjeta Zeny: <s style="color:#94a3b8">$${totalToPayToday.toFixed(2)}</s> → <b>$${cardDiscountedTotal.toFixed(2)} USD</b> (ahorras $${ahorro.toFixed(2)})</div>` : ''}
+                  <button id="coPayCardDirectBtn" data-card-total="${cardDiscountedTotal.toFixed(2)}" type="button" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;font-weight:800;padding:10px;border-radius:10px;box-shadow:0 4px 14px rgba(245,158,11,.4)">
+                    ⚡ Pagar $${cardDiscountedTotal.toFixed(2)} USD con mi Tarjeta Zeny (-${cardDescPct}%)
                   </button>
-                </div>
-              ` : ''}
+                </div>`;
+              })()}
               ${isResellerWithCredit ? `
                 <div style="margin:12px 0;padding:12px 14px;background:linear-gradient(135deg,rgba(255,183,3,.14),rgba(15,23,42,.95));border:1.5px solid rgba(255,183,3,.5);border-radius:14px;box-shadow:0 4px 18px rgba(255,183,3,.15)">
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -5066,12 +5242,13 @@ async function buyDlg(id){
             return;
           }
           cardDirectBtn.disabled = true;
+          const cardPayAmount = Number(cardDirectBtn.dataset.cardTotal || totalToPayToday);
           const refCard = `[TDC Zeny] ${userCard.numero_tarjeta}`;
           const {data: ordId, error} = await sb.rpc('create_order', {
             p_product: id,
             p_metodo: null,
             p_ref: refCard,
-            p_zeny: totalToPayToday,
+            p_zeny: cardPayAmount,
             p_datos_recarga: getOrderDatosRecarga(),
             p_es_cuotas: payPlan === 'cuotas',
             p_franchise_id: S.franchise?.id || null
@@ -5102,9 +5279,9 @@ async function buyDlg(id){
                 email: S.user?.email,
                 telefono: S.me?.telefono || (isRechargeService ? rechargeData.telefono : ''),
                 es_revendedor: !!S.me?.es_revendedor,
-                total_usd: totalToPayToday,
-                monto_usd: totalToPayToday,
-                saldo_restante: Math.max(0, availZeny - totalToPayToday),
+                total_usd: cardPayAmount,
+                monto_usd: cardPayAmount,
+                saldo_restante: Math.max(0, availZeny - cardPayAmount),
                 order_id: ordId,
                 datos_activacion: isServicio ? (rechargeData.texto_activacion || rechargeData.datos_activacion || rechargeData.correo_activacion || '') : (isGaming ? `ID: ${rechargeData.player_id}` : (isTelecom ? `Tlf: ${rechargeData.telefono}` : ''))
               }
@@ -7508,9 +7685,22 @@ async function portal(){
               Control de vencimientos diarios, datos de acceso y reportes de renovación para tus clientes.
             </p>
           </div>
-          <div style="font-size:.78rem;color:#fde047;background:rgba(253,224,71,.08);padding:4px 10px;border-radius:8px;border:1px solid rgba(253,224,71,.2)">
-            ⭐ Aliado Comercial Autorizado
+          <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+            <div style="font-size:.78rem;color:#fde047;background:rgba(253,224,71,.08);padding:4px 10px;border-radius:8px;border:1px solid rgba(253,224,71,.2)">
+              ⭐ Aliado Comercial Autorizado
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;font-size:.72rem;color:#94a3b8;cursor:pointer" title="Oculta costos/márgenes en tu vista (modo cliente)">
+              <input type="checkbox" id="rvdHideCostsToggle" style="accent-color:#f59e0b"> Modo Cliente (ocultar costos)
+            </label>
           </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;padding:12px;background:rgba(0,245,160,.06);border:1px solid rgba(0,245,160,.2);border-radius:12px">
+          <button class="g" id="btnCopyCatalogoWhatsApp" style="background:linear-gradient(135deg,#00f5a0,#00c97a);color:#03121c;font-weight:800;padding:10px 16px;border-radius:10px;border:none;cursor:pointer;font-size:.85rem">
+            📋 Copiar Lista Oficial para Clientes (WhatsApp)
+          </button>
+          <button class="g" id="btnEditPvpPrecios" style="background:rgba(56,189,248,.15);color:#38bdf8;border:1px solid rgba(56,189,248,.4);font-weight:700;padding:10px 16px;border-radius:10px;cursor:pointer;font-size:.85rem">
+            ✏️ Editar precios PVP (USD)
+          </button>
         </div>
 
         <!-- Filtros y control de notificaciones -->
@@ -8851,6 +9041,17 @@ async function portal(){
       };
     }
 
+    // Revendedor: Modo cliente (ocultar costos) toggle
+    const rvdHideToggle = app.querySelector('#rvdHideCostsToggle');
+    if(rvdHideToggle){
+      const hideKey = `rvd_hide_costs_${S.user?.id || 'anon'}`;
+      rvdHideToggle.checked = localStorage.getItem(hideKey) === '1';
+      rvdHideToggle.onchange = () => {
+        localStorage.setItem(hideKey, rvdHideToggle.checked ? '1' : '0');
+        toast(rvdHideToggle.checked ? 'Modo cliente activado: costos ocultos en esta vista.' : 'Modo cliente desactivado.');
+      };
+    }
+
     if(showResellerBlock){
       loadLiveStockData().then(stk => {
         const rBox = app.querySelector('#resellerLiveStockContainer');
@@ -8858,6 +9059,111 @@ async function portal(){
           rBox.innerHTML = renderLiveStockHtml(stk, { isReseller: true, title: '📦 Suscripciones Disponibles para Venta Inmediata' });
         }
       });
+
+      // Botón editar precios PVP
+      const btnEditPvp = app.querySelector('#btnEditPvpPrecios');
+      if(btnEditPvp){
+        btnEditPvp.onclick = async () => {
+          btnEditPvp.disabled = true;
+          btnEditPvp.textContent = '⏳ Cargando...';
+          try {
+            const { data: prods, error } = await sb.from('products').select('id,nombre,categoria,precio_usd,precio_revendedor_usd,tipo,activo,orden').eq('activo', true).order('orden');
+            if(error) throw error;
+            const pvpKey = `rvd_pvp_prices_${S.user.id}`;
+            let pvpMap = {};
+            try { pvpMap = JSON.parse(localStorage.getItem(pvpKey) || '{}'); } catch(e){ pvpMap = {}; }
+            const rows = (prods || []).map(p => {
+              const defaultPvp = Number(p.precio_usd || 0);
+              const curPvp = (pvpMap[p.id] != null && pvpMap[p.id] !== '') ? Number(pvpMap[p.id]) : defaultPvp;
+              return { p, curPvp, defaultPvp };
+            });
+            let htmlRows = rows.map(r => `
+              <tr>
+                <td style="padding:6px 8px;font-size:.82rem">${esc(r.p.nombre)}</td>
+                <td style="padding:6px 8px;font-size:.78rem;color:#94a3b8">${esc(r.p.categoria || r.p.tipo || '')}</td>
+                <td style="padding:6px 8px"><input type="number" step="0.01" min="0" data-pvp-prod="${r.p.id}" value="${r.curPvp.toFixed(2)}" style="width:90px;padding:4px 6px;font-size:.85rem;border-radius:6px"></td>
+                <td style="padding:6px 8px;font-size:.72rem;color:#64748b">$${r.defaultPvp.toFixed(2)}</td>
+              </tr>
+            `).join('');
+            $('#dlgBody').innerHTML = `
+              <h3 style="margin:0 0 8px;color:#38bdf8">✏️ Editar precios PVP (USD) para tus clientes</h3>
+              <p class="mut" style="font-size:.82rem;margin:0 0 12px">Define cuánto cobrarás a tus clientes finales por cada servicio. Estos precios se usarán al copiar el catálogo para WhatsApp.</p>
+              <div class="wrap" style="max-height:50vh;overflow:auto">
+                <table style="width:100%;border-collapse:collapse">
+                  <thead><tr><th style="text-align:left;padding:6px 8px">Servicio</th><th style="text-align:left;padding:6px 8px">Tipo</th><th style="text-align:left;padding:6px 8px">Tu PVP USD</th><th style="text-align:left;padding:6px 8px">Ref. tienda</th></tr></thead>
+                  <tbody>${htmlRows || '<tr><td colspan="4" class="mut">Sin productos</td></tr>'}</tbody>
+                </table>
+              </div>
+              <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
+                <button class="g" id="btnCancelPvpEdit">Cancelar</button>
+                <button id="btnSavePvpEdit" style="background:#00f5a0;color:#03121c;font-weight:800;border:none;border-radius:8px;padding:8px 16px">Guardar precios</button>
+              </div>
+            `;
+            dlg.showModal();
+            $('#btnCancelPvpEdit').onclick = () => dlg.close();
+            $('#btnSavePvpEdit').onclick = () => {
+              const inputs = $('#dlgBody').querySelectorAll('[data-pvp-prod]');
+              const newMap = {};
+              inputs.forEach(inp => {
+                const pid = inp.dataset.pvpProd;
+                const v = parseFloat(inp.value);
+                if(!isNaN(v) && v >= 0) newMap[pid] = v;
+              });
+              localStorage.setItem(pvpKey, JSON.stringify(newMap));
+              dlg.close();
+              toast('✅ Precios PVP guardados. Se usarán al copiar el catálogo.');
+            };
+          } catch(err) {
+            toast('Error cargando productos: ' + (err.message || err));
+          } finally {
+            btnEditPvp.disabled = false;
+            btnEditPvp.textContent = '✏️ Editar precios PVP (USD)';
+          }
+        };
+      }
+
+      // Botón copiar catálogo WhatsApp
+      const btnCopyCat = app.querySelector('#btnCopyCatalogoWhatsApp');
+      if(btnCopyCat){
+        btnCopyCat.onclick = async () => {
+          btnCopyCat.disabled = true;
+          btnCopyCat.textContent = '⏳ Generando...';
+          try {
+            const { data: prods, error } = await sb.from('products').select('id,nombre,categoria,precio_usd,tipo,activo,orden,descripcion').eq('activo', true).order('orden');
+            if(error) throw error;
+            const pvpKey = `rvd_pvp_prices_${S.user.id}`;
+            let pvpMap = {};
+            try { pvpMap = JSON.parse(localStorage.getItem(pvpKey) || '{}'); } catch(e){ pvpMap = {}; }
+            const rate = Number(S.rate || 0);
+            const rateStr = rate > 0 ? rate.toFixed(2) : 'BCV del día';
+            const vendedorNombre = S.me?.nombre || S.user?.user_metadata?.full_name || 'Tu asesor';
+            let lines = [];
+            lines.push(`📋 *CATÁLOGO OFICIAL - ${vendedorNombre.toUpperCase()}*`);
+            lines.push(`💬 Solicita tu servicio por este medio. Precios en USD y Bs (tasa BCV: ${rateStr}).`);
+            lines.push('');
+            (prods || []).forEach(p => {
+              const pvpUsd = (pvpMap[p.id] != null && pvpMap[p.id] !== '') ? Number(pvpMap[p.id]) : Number(p.precio_usd || 0);
+              const pvpBs = rate > 0 ? (pvpUsd * rate).toFixed(2) : '—';
+              lines.push(`✅ *${p.nombre}*`);
+              lines.push(`   💵 $${pvpUsd.toFixed(2)} USD${rate > 0 ? ` ≈ Bs. ${pvpBs}` : ''}`);
+              lines.push('');
+            });
+            lines.push('📲 Escríbeme para activar tu servicio de inmediato.');
+            const text = lines.join('\n');
+            try {
+              await navigator.clipboard.writeText(text);
+            } catch(e) {
+              const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+            }
+            toast('✅ Catálogo copiado. Pégalo en WhatsApp.');
+          } catch(err) {
+            toast('Error generando catálogo: ' + (err.message || err));
+          } finally {
+            btnCopyCat.disabled = false;
+            btnCopyCat.textContent = '📋 Copiar Lista Oficial para Clientes (WhatsApp)';
+          }
+        };
+      }
     }
 
     app.querySelectorAll('[data-wa-client-debt]').forEach(b => {
@@ -9043,37 +9349,164 @@ async function portal(){
       curVence: b.dataset.vence
     });
   });
-  $('#rec').onclick=()=>{
-    if(S.me?.es_demo){
+  $('#rec').onclick = async () => {
+    if (S.me?.es_demo) {
       openDemoNoticeModal('recarga');
       return;
     }
-    $('#dlgBody').innerHTML='<h3>Recargar Billetera Zeny</h3><input id="m" type="number" min="1" step="0.5" placeholder="Monto en USD (1 ZP = $1)"><input id="r" placeholder="Referencia del pago móvil o comprobante" style="margin-top:8px"><button id="ok" style="margin-top:8px;width:100%">Solicitar recarga</button>'; dlg.showModal();
-    $('#ok').onclick=async()=>{
-      const montoVal = +$('#m').value;
-      const refVal = ($('#r').value||'').trim();
-      if(!montoVal || montoVal <= 0) return toast('Ingresa un monto válido.');
-      if(!refVal) return toast('Ingresa la referencia del pago.');
-      const {error}=await sb.from('zeny_ledger').insert({customer_id:S.user.id,tipo:'recarga',monto:montoVal,referencia:refVal,estado:'pendiente'});
-      if(error) return toast(error.message);
-      fetch('/api/notify-event', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'recarga_zeny',
-          data: {
-            cliente: S.user?.user_metadata?.nombre || S.me?.nombre || S.user?.email || 'Cliente',
-            email: S.user?.email,
-            telefono: S.me?.telefono || '',
-            monto_usd: montoVal,
-            referencia: refVal
-          }
-        })
-      }).catch(()=>{});
-      dlg.close();
-      toast('Solicitud de recarga enviada. Se notificó al administrador.');
-      portal();
+
+    const pmQuery = S.franchise
+      ? sb.from('payment_methods').select('*').eq('activo', true).or(`franchise_id.eq.${S.franchise.id},franchise_id.is.null`).order('orden')
+      : sb.from('payment_methods').select('*').eq('activo', true).is('franchise_id', null).order('orden');
+
+    const { data: rawPmList } = await Promise.resolve(pmQuery).catch(() => ({ data: null }));
+    const pmList = (rawPmList && rawPmList.length > 0) ? rawPmList : DEFAULT_PAYMENT_METHODS;
+    let selPmId = pmList[0]?.id || null;
+
+    const parsePmFields = (method) => {
+      if (!method) return [];
+      let rawData = method.datos || {};
+      if (typeof rawData === 'string') {
+        try { rawData = JSON.parse(rawData); } catch (e) {}
+      }
+      const fields = [];
+      if (typeof rawData === 'object' && rawData !== null) {
+        for (const [k, v] of Object.entries(rawData)) {
+          if (v != null && String(v).trim()) fields.push({ label: k, value: String(v).trim() });
+        }
+      }
+      if (fields.length === 0 && method.nombre) {
+        fields.push({ label: 'Cuenta', value: method.nombre });
+      }
+      return fields;
     };
+
+    const renderRecargaModal = () => {
+      const selPm = pmList.find(m => m.id === selPmId) || pmList[0];
+      const isBinance = selPm && (selPm.tipo === 'binance' || /binance/i.test(selPm.nombre || ''));
+      const fields = parsePmFields(selPm);
+      const curMonto = $('#recMonto')?.value || '';
+      const curRef = $('#recRef')?.value || '';
+      const montoNum = Math.max(0, Number(curMonto) || 0);
+      const montoBs = S.rate ? (montoNum * S.rate) : 0;
+
+      $('#dlgBody').innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <h3 style="margin:0">💰 Recargar Billetera Zeny</h3>
+          <span class="pill" style="font-size:.72rem;background:rgba(0,245,160,.12);color:#00f5a0">1 ZP = $1.00 USD</span>
+        </div>
+        <p class="mut" style="font-size:.8rem;margin:0 0 12px">
+          Saldo actual: <b style="color:var(--a)">${Number(S.me?.zeny_balance || 0).toFixed(2)} ZP</b>. Elige cómo transferir y reporta tu referencia.
+        </p>
+
+        <label class="mut" style="font-size:.75rem;font-weight:700;display:block;margin-bottom:4px">1. Método de Pago *</label>
+        <select id="recPmSel" style="width:100%;margin-bottom:10px">
+          ${pmList.map(m => `<option value="${m.id}" ${m.id === selPm?.id ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('')}
+        </select>
+
+        <div style="background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:.78rem">
+          <div style="font-weight:700;color:var(--c);margin-bottom:4px">Datos para transferir (${esc(selPm?.nombre || 'Método')}):</div>
+          ${fields.map(f => `<div style="margin-bottom:2px"><span class="mut">${esc(f.label)}:</span> <code>${esc(f.value)}</code></div>`).join('')}
+        </div>
+
+        <label class="mut" style="font-size:.75rem;font-weight:700;display:block;margin-bottom:4px">2. Monto a recargar (USD / ZenyPoints) *</label>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:10px">
+          <input id="recMonto" type="number" min="1" step="0.01" placeholder="Ej: 10.00" value="${esc(curMonto)}" style="margin:0">
+          <span id="recEquiv" class="pill" style="font-size:.78rem;white-space:nowrap;${isBinance ? 'background:rgba(240,185,11,.15);color:#f0b90b' : 'background:rgba(0,212,255,.12);color:#38bdf8'}">
+            ${isBinance ? `≈ $${montoNum.toFixed(2)} USDT` : (S.rate ? `≈ Bs. ${montoBs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `$${montoNum.toFixed(2)} USD`)}
+          </span>
+        </div>
+
+        <label class="mut" style="font-size:.75rem;font-weight:700;display:block;margin-bottom:4px">3. Número de Referencia / Comprobante *</label>
+        <input id="recRef" placeholder="Ej: 12345678" value="${esc(curRef)}" style="margin-bottom:10px">
+
+        <label class="mut" style="font-size:.75rem;font-weight:700;display:block;margin-bottom:4px">4. Captura de pago (opcional)</label>
+        <input id="recFile" type="file" accept="image/*" style="margin-bottom:12px;font-size:.78rem">
+
+        <button id="recSubmitBtn" style="width:100%;background:var(--grad);color:#03121c;font-weight:900;padding:11px;border-radius:10px">
+          ⚡ Solicitar Recarga Zeny
+        </button>
+      `;
+
+      $('#recPmSel').onchange = (e) => {
+        selPmId = e.target.value;
+        renderRecargaModal();
+      };
+
+      $('#recMonto').oninput = () => {
+        const val = Math.max(0, Number($('#recMonto').value) || 0);
+        const equivEl = $('#recEquiv');
+        if (equivEl) {
+          if (isBinance) {
+            equivEl.textContent = `≈ $${val.toFixed(2)} USDT`;
+          } else if (S.rate) {
+            equivEl.textContent = `≈ Bs. ${(val * S.rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          } else {
+            equivEl.textContent = `$${val.toFixed(2)} USD`;
+          }
+        }
+      };
+
+      $('#recSubmitBtn').onclick = async () => {
+        const montoVal = Number($('#recMonto').value);
+        const refInput = ($('#recRef').value || '').trim();
+        if (!montoVal || montoVal <= 0) return toast('Ingresa un monto válido en USD.');
+        if (!refInput) return toast('Ingresa la referencia del pago.');
+
+        const btn = $('#recSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = '⏳ Enviando solicitud...';
+
+        let capturaPath = null;
+        const file = $('#recFile')?.files?.[0];
+        if (file) {
+          const path = `${S.user.id}/recarga-${Date.now()}-${file.name}`;
+          const up = await sb.storage.from('capturas').upload(path, file);
+          if (!up.error) capturaPath = path;
+        }
+
+        const bsCalc = (!isBinance && S.rate) ? ` · Bs. ${(montoVal * S.rate).toFixed(2)}` : '';
+        const fullRef = `[${selPm?.nombre || 'Pago'}] Ref: ${refInput}${bsCalc}${capturaPath ? ' [Con captura]' : ''}`;
+
+        const { error } = await sb.from('zeny_ledger').insert({
+          customer_id: S.user.id,
+          tipo: 'recarga',
+          monto: montoVal,
+          referencia: fullRef,
+          estado: 'pendiente'
+        });
+
+        if (error) {
+          btn.disabled = false;
+          btn.textContent = '⚡ Solicitar Recarga Zeny';
+          return toast(error.message);
+        }
+
+        fetch('/api/notify-event', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'recarga_zeny',
+            data: {
+              cliente: S.user?.user_metadata?.nombre || S.me?.nombre || S.user?.email || 'Cliente',
+              email: S.user?.email,
+              telefono: S.me?.telefono || '',
+              metodo: selPm?.nombre || 'Transferencia',
+              monto_usd: montoVal,
+              monto_bs: (!isBinance && S.rate) ? Number((montoVal * S.rate).toFixed(2)) : null,
+              referencia: fullRef
+            }
+          })
+        }).catch(() => {});
+
+        dlg.close();
+        toast('Solicitud de recarga enviada. Se notificó al administrador.');
+        portal();
+      };
+    };
+
+    renderRecargaModal();
+    dlg.showModal();
   };
 
   $('#ni').onclick=()=>{
