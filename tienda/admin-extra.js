@@ -10580,3 +10580,445 @@ function parseSheet(ws, plataforma) {
   }
   return out;
 }
+
+// ==================== MÓDULO DE DEMOS Y PRUEBAS (APK & PERFILES) ====================
+EXTRA.demos = async function(box) {
+  box.innerHTML = '<div style="padding:30px;text-align:center"><div class="sk" style="height:120px;max-width:500px;margin:auto"></div><p class="mut" style="margin-top:12px">Cargando módulo de Demos y Pruebas…</p></div>';
+
+  try {
+    const [{ data: demos, error: dmErr }, { data: prods }, { data: availProfs }, { data: resellers }] = await Promise.all([
+      sb.from('demos').select('*').order('created_at', { ascending: false }).limit(100),
+      sb.from('products').select('id,nombre,categoria,tipo,activo').eq('activo', true).order('nombre'),
+      sb.from('profiles_inventory').select('id,product_id,nombre_perfil,estado,mother_accounts(plataforma,correo)').eq('estado', 'disponible').order('nombre_perfil'),
+      sb.from('customers').select('id,nombre,codigo_identificacion,telefono').eq('es_revendedor', true).order('nombre')
+    ]);
+
+    if (dmErr) {
+      box.innerHTML = `<div class="card" style="border:1.5px solid #ef4444;background:rgba(239,68,68,.08);padding:24px;border-radius:14px;max-width:640px;margin:20px auto;text-align:center">
+        <h3 style="color:#f87171;margin:0 0 8px">⚠️ Falta activar la tabla de Demos en Supabase</h3>
+        <p class="mut" style="margin:0 0 14px">${esc(dmErr.message)}</p>
+        <p class="mut" style="font-size:.82rem">Ejecuta la <b>Migración 81</b> (<code>supabase/migracion_81_sistema_demos_apk_y_perfiles.sql</code>) en el SQL Editor de Supabase.</p>
+        <button class="g" onclick="EXTRA.demos(this.closest('.box')||document.querySelector('#adminBox'))">🔄 Reintentar</button>
+      </div>`;
+      return;
+    }
+
+    const list = demos || [];
+    const pendientes = list.filter(d => d.estado === 'pendiente');
+    const activos = list.filter(d => d.estado === 'activo');
+    const historial = list.filter(d => !['pendiente', 'activo'].includes(d.estado));
+
+    const availByProd = {};
+    (availProfs || []).forEach(p => {
+      if (p.product_id) {
+        availByProd[p.product_id] = availByProd[p.product_id] || [];
+        availByProd[p.product_id].push(p);
+      }
+    });
+
+    const badgeFor = st => ({
+      pendiente: `<span class="pill" style="background:rgba(234,179,8,.18);color:#fde047;border-color:rgba(234,179,8,.4);font-size:.7rem">⏳ Pendiente</span>`,
+      activo: `<span class="pill" style="background:rgba(0,245,160,.15);color:#00f5a0;border-color:rgba(0,245,160,.35);font-size:.7rem">✅ Activo</span>`,
+      vencido: `<span class="pill" style="background:rgba(148,163,184,.15);color:#94a3b8;border-color:rgba(148,163,184,.3);font-size:.7rem">⌛ Vencido</span>`,
+      convertido: `<span class="pill" style="background:rgba(56,189,248,.15);color:#38bdf8;border-color:rgba(56,189,248,.35);font-size:.7rem">💎 Convertido</span>`,
+      rechazado: `<span class="pill" style="background:rgba(239,68,68,.15);color:#f87171;border-color:rgba(239,68,68,.35);font-size:.7rem">❌ Rechazado</span>`,
+      cancelado: `<span class="pill" style="background:rgba(239,68,68,.15);color:#f87171;border-color:rgba(239,68,68,.35);font-size:.7rem">🚫 Cancelado</span>`
+    }[st] || st);
+
+    box.innerHTML = `
+      <div class="card" style="padding:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+          <div>
+            <h3 style="margin:0;display:flex;align-items:center;gap:8px">
+              <span>🎁 Demos &amp; Pruebas (APK y Pantallas)</span>
+              <span class="pill" style="font-size:.72rem;background:rgba(234,179,8,.15);color:#fde047">${pendientes.length} pendientes</span>
+              <span class="pill" style="font-size:.72rem;background:rgba(0,245,160,.15);color:#00f5a0">${activos.length} activos</span>
+            </h3>
+            <p class="mut" style="font-size:.82rem;margin:4px 0 0">
+              Aprueba solicitudes de revendedores o entrega demos directos. Los demos de pantallas solo permiten perfiles con disponibilidad y se reservan temporalmente.
+            </p>
+          </div>
+          <button id="btnAdminNewDemo" style="background:linear-gradient(135deg,#a855f7,#7e22ce);color:#fff;font-weight:800;border:none;padding:9px 16px;border-radius:10px;cursor:pointer">
+            ➕ Crear Demo Directo
+          </button>
+        </div>
+
+        ${pendientes.length ? `
+          <div style="background:rgba(234,179,8,.08);border:1.5px solid rgba(234,179,8,.4);border-radius:12px;padding:14px;margin-bottom:18px">
+            <h4 style="margin:0 0 10px;color:#fde047">⏳ Solicitudes de Revendedores Pendientes (${pendientes.length})</h4>
+            <div class="wrap">
+              <table>
+                <thead>
+                  <tr><th>Fecha</th><th>Revendedor</th><th>Cliente</th><th>Tipo / Servicio</th><th>Duración</th><th>Notas</th><th>Acciones</th></tr>
+                </thead>
+                <tbody>
+                  ${pendientes.map(d => `
+                    <tr>
+                      <td style="font-size:.75rem;color:#94a3b8">${(d.created_at || '').slice(0, 16).replace('T', ' ')}</td>
+                      <td><b>${esc(d.vendedor_nombre || 'Sede Central')}</b></td>
+                      <td><b>${esc(d.cliente_nombre)}</b>${d.cliente_telefono ? `<br><span class="mut" style="font-size:.72rem">${esc(d.cliente_telefono)}</span>` : ''}</td>
+                      <td><span class="pill" style="font-size:.68rem">${d.tipo === 'apk' ? '📱 APK' : '📺 Pantalla'}</span> <b>${esc(d.servicio_nombre)}</b></td>
+                      <td><b>${d.duracion_valor} ${esc(d.duracion_unidad)}</b></td>
+                      <td class="mut" style="font-size:.76rem">${esc(d.notas || '—')}</td>
+                      <td>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap">
+                          <button class="g" data-demo-approve="${d.id}" style="background:rgba(0,245,160,.16);color:#00f5a0;border-color:rgba(0,245,160,.45);font-weight:800;font-size:.75rem;padding:4px 9px">✅ Aprobar</button>
+                          <button class="g" data-demo-reject="${d.id}" style="color:#f87171;border-color:rgba(239,68,68,.4);font-weight:700;font-size:.75rem;padding:4px 9px">❌ Rechazar</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : ''}
+
+        <h4 style="margin:10px 0;color:#00f5a0">⚡ Demos Activos (${activos.length})</h4>
+        ${activos.length ? `
+          <div class="wrap" style="margin-bottom:18px">
+            <table>
+              <thead>
+                <tr><th>Cliente</th><th>Revendedor</th><th>Tipo / Servicio</th><th>Duración / Vence</th><th>Datos Entregados</th><th>Acciones</th></tr>
+              </thead>
+              <tbody>
+                ${activos.map(d => {
+                  const da = d.datos_acceso || {};
+                  const venceStr = d.vence_at ? new Date(d.vence_at).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+                  const infoTxt = d.tipo === 'perfil'
+                    ? `📧 ${da.correo || ''} | 👤 ${da.nombre_perfil || ''} | 🔒 ${da.pin || 'N/A'}`
+                    : `🔐 ${da.codigo_pin || da.usuario || 'APK'} ${da.enlace_apk ? `| 🔗 ${da.enlace_apk}` : ''}`;
+                  return `
+                    <tr>
+                      <td><b>${esc(d.cliente_nombre)}</b>${d.cliente_telefono ? `<br><span class="mut" style="font-size:.72rem">${esc(d.cliente_telefono)}</span>` : ''}</td>
+                      <td>${esc(d.vendedor_nombre || 'Sede Central')}</td>
+                      <td><span class="pill" style="font-size:.68rem">${d.tipo === 'apk' ? '📱 APK' : '📺 Pantalla'}</span> <b>${esc(d.servicio_nombre)}</b></td>
+                      <td><b>${d.duracion_valor} ${esc(d.duracion_unidad)}</b><br><span class="mut" style="font-size:.72rem">Vence: ${venceStr}</span></td>
+                      <td style="font-size:.75rem"><code>${esc(infoTxt)}</code></td>
+                      <td>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap">
+                          <button class="g" data-demo-finish="${d.id}" data-st="vencido" style="color:#fde047;border-color:rgba(234,179,8,.4);font-size:.73rem;padding:4px 8px;font-weight:700" title="Finalizar demo y liberar perfil si aplica">🔓 Liberar / Vencer</button>
+                          <button class="g" data-demo-finish="${d.id}" data-st="convertido" style="color:#38bdf8;border-color:rgba(56,189,248,.4);font-size:.73rem;padding:4px 8px;font-weight:700" title="El cliente compró la suscripción">💎 Convertido</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : '<p class="mut" style="font-size:.82rem;margin-bottom:18px">No hay demos activos en este momento.</p>'}
+
+        <h4 style="margin:10px 0;color:#94a3b8">📜 Historial Reciente (${historial.length})</h4>
+        <div class="wrap">
+          <table>
+            <thead><tr><th>Fecha</th><th>Cliente</th><th>Revendedor</th><th>Servicio</th><th>Duración</th><th>Estado</th></tr></thead>
+            <tbody>
+              ${historial.slice(0, 25).map(d => `
+                <tr>
+                  <td style="font-size:.74rem;color:#94a3b8">${(d.created_at || '').slice(0, 10)}</td>
+                  <td><b>${esc(d.cliente_nombre)}</b></td>
+                  <td>${esc(d.vendedor_nombre || 'Sede Central')}</td>
+                  <td>${d.tipo === 'apk' ? '📱' : '📺'} ${esc(d.servicio_nombre)}</td>
+                  <td>${d.duracion_valor} ${esc(d.duracion_unidad)}</td>
+                  <td>${badgeFor(d.estado)}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="6" class="mut">Sin historial aún.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    // Crear Demo Directo (Admin)
+    box.querySelector('#btnAdminNewDemo').onclick = () => {
+      const perfilProds = (prods || []).filter(p => (availByProd[p.id] || []).length > 0);
+      const apkProds = (prods || []).filter(p =>
+        /apk|xuper|tv|magis|telelatino|flujotv|drama|reelshort|cineflix|suptv|movibox|digitalvision/i.test((p.nombre || '') + ' ' + (p.categoria || ''))
+      );
+
+      $('#dlgBody').innerHTML = `
+        <h3 style="margin:0 0 10px;color:#d8b4fe">➕ Crear Demo Directo</h3>
+        <div style="display:grid;gap:10px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div>
+              <label style="font-size:.78rem;color:#94a3b8">Tipo</label>
+              <select id="admDemoTipo" style="width:100%;margin-top:4px">
+                <option value="perfil">📺 Perfil / Pantalla (Con disponibilidad)</option>
+                <option value="apk">📱 Aplicación APK</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:.78rem;color:#94a3b8">Revendedor (si aplica)</label>
+              <select id="admDemoRvd" style="width:100%;margin-top:4px">
+                <option value="">Sede Central (Gregory)</option>
+                ${(resellers || []).map(r => `<option value="${r.id}" data-nom="${esc(r.nombre)}">${esc(r.nombre)} (${esc(r.codigo_identificacion || '')})</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label style="font-size:.78rem;color:#94a3b8">Servicio / Membresía</label>
+            <select id="admDemoProd" style="width:100%;margin-top:4px"></select>
+          </div>
+          <div id="admDemoProfWrap">
+            <label style="font-size:.78rem;color:#94a3b8">Perfil Disponible Exacto</label>
+            <select id="admDemoProf" style="width:100%;margin-top:4px"></select>
+          </div>
+          <div id="admDemoApkWrap" style="display:none">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div>
+                <label style="font-size:.78rem;color:#94a3b8">Código PIN / Activación</label>
+                <input id="admDemoPin" placeholder="Ej: 12345678" style="width:100%;margin-top:4px">
+              </div>
+              <div>
+                <label style="font-size:.78rem;color:#94a3b8">Enlace APK / Notas</label>
+                <input id="admDemoLink" placeholder="URL o instrucción" style="width:100%;margin-top:4px">
+              </div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div>
+              <label style="font-size:.78rem;color:#94a3b8">Nombre del Cliente *</label>
+              <input id="admDemoCliNom" placeholder="Nombre del cliente" style="width:100%;margin-top:4px">
+            </div>
+            <div>
+              <label style="font-size:.78rem;color:#94a3b8">WhatsApp (opcional)</label>
+              <input id="admDemoCliTel" placeholder="04141234567" style="width:100%;margin-top:4px">
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div>
+              <label style="font-size:.78rem;color:#94a3b8">Duración *</label>
+              <input id="admDemoDurVal" type="number" min="1" value="24" style="width:100%;margin-top:4px">
+            </div>
+            <div>
+              <label style="font-size:.78rem;color:#94a3b8">Unidad *</label>
+              <select id="admDemoDurUni" style="width:100%;margin-top:4px">
+                <option value="horas">Horas</option>
+                <option value="dias">Días</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+          <button class="g" onclick="dlg.close()">Cancelar</button>
+          <button id="btnAdmCreateDemoSave" style="background:#00f5a0;color:#03121c;font-weight:800;border:none;border-radius:8px;padding:9px 16px">✅ Activar Demo</button>
+        </div>
+      `;
+
+      const sTipo = $('#admDemoTipo');
+      const sProd = $('#admDemoProd');
+      const sProf = $('#admDemoProf');
+      const pWrap = $('#admDemoProfWrap');
+      const aWrap = $('#admDemoApkWrap');
+
+      const fillProfSelect = () => {
+        const pid = sProd.value;
+        const pList = availByProd[pid] || [];
+        sProf.innerHTML = pList.length
+          ? pList.map(pr => `<option value="${pr.id}">${esc(pr.nombre_perfil)} — ${esc(pr.mother_accounts?.correo || '')}</option>`).join('')
+          : '<option value="">Sin perfiles disponibles</option>';
+      };
+
+      const refreshSelects = () => {
+        if (sTipo.value === 'perfil') {
+          pWrap.style.display = 'block';
+          aWrap.style.display = 'none';
+          sProd.innerHTML = perfilProds.length
+            ? perfilProds.map(p => `<option value="${p.id}" data-nom="${esc(p.nombre)}">${esc(p.nombre)} (${availByProd[p.id].length} disp.)</option>`).join('')
+            : '<option value="">Sin membresías con perfiles disponibles</option>';
+          fillProfSelect();
+        } else {
+          pWrap.style.display = 'none';
+          aWrap.style.display = 'block';
+          const list = apkProds.length ? apkProds : (prods || []);
+          sProd.innerHTML = list.map(p => `<option value="${p.id}" data-nom="${esc(p.nombre)}">${esc(p.nombre)}</option>`).join('');
+        }
+      };
+
+      sTipo.onchange = refreshSelects;
+      sProd.onchange = fillProfSelect;
+      refreshSelects();
+      dlg.showModal();
+
+      $('#btnAdmCreateDemoSave').onclick = async () => {
+        const tipo = sTipo.value;
+        const prodId = sProd.value;
+        const srvNom = sProd.options[sProd.selectedIndex]?.dataset?.nom || '';
+        const rvdEl = $('#admDemoRvd');
+        const rvdId = rvdEl.value || null;
+        const rvdNom = rvdId ? (rvdEl.options[rvdEl.selectedIndex]?.dataset?.nom || null) : null;
+        const cliNom = ($('#admDemoCliNom').value || '').trim();
+        const cliTel = ($('#admDemoCliTel').value || '').trim();
+        const durVal = parseInt($('#admDemoDurVal').value || '0', 10);
+        const durUni = $('#admDemoDurUni').value;
+        const profId = tipo === 'perfil' ? sProf.value : null;
+
+        if (!prodId || !srvNom) return toast('Selecciona un servicio válido.');
+        if (!cliNom) return toast('Ingresa el nombre del cliente.');
+        if (tipo === 'perfil' && !profId) return toast('Debes elegir un perfil disponible.');
+        if (!durVal || durVal < 1) return toast('Duración inválida.');
+
+        const btn = $('#btnAdmCreateDemoSave');
+        btn.disabled = true;
+        btn.textContent = '⏳ Activando...';
+        try {
+          const { data: ins, error: insErr } = await sb.from('demos').insert({
+            tipo,
+            product_id: prodId,
+            servicio_nombre: srvNom,
+            profile_id: profId,
+            cliente_nombre: cliNom,
+            cliente_telefono: cliTel || null,
+            vendedor_id: rvdId,
+            vendedor_nombre: rvdNom,
+            duracion_valor: durVal,
+            duracion_unidad: durUni,
+            estado: 'pendiente',
+            solicitado_por: S.user.id
+          }).select().single();
+          if (insErr) throw insErr;
+
+          const datosApk = tipo === 'apk' ? {
+            codigo_pin: ($('#admDemoPin').value || '').trim(),
+            enlace_apk: ($('#admDemoLink').value || '').trim()
+          } : null;
+
+          const { error: apErr } = await sb.rpc('aprobar_demo', {
+            p_demo_id: ins.id,
+            p_profile_id: profId,
+            p_datos_acceso: datosApk,
+            p_duracion_valor: durVal,
+            p_duracion_unidad: durUni
+          });
+          if (apErr) throw apErr;
+
+          dlg.close();
+          toast('✅ Demo activado exitosamente.');
+          EXTRA.demos(box);
+        } catch (e) {
+          toast('Error: ' + (e.message || e));
+          btn.disabled = false;
+          btn.textContent = '✅ Activar Demo';
+        }
+      };
+    };
+
+    // Aprobar solicitud de Revendedor
+    box.querySelectorAll('[data-demo-approve]').forEach(b => {
+      b.onclick = async () => {
+        const dm = list.find(x => x.id === b.dataset.demoApprove);
+        if (!dm) return;
+        const profOpts = dm.tipo === 'perfil' ? (availByProd[dm.product_id] || availProfs || []) : [];
+
+        $('#dlgBody').innerHTML = `
+          <h3 style="margin:0 0 8px;color:#00f5a0">✅ Aprobar Demo de ${esc(dm.vendedor_nombre || 'Revendedor')}</h3>
+          <p class="mut" style="font-size:.82rem;margin:0 0 12px">
+            Cliente: <b>${esc(dm.cliente_nombre)}</b> • Servicio: <b>${esc(dm.servicio_nombre)}</b>
+          </p>
+          <div style="display:grid;gap:10px">
+            ${dm.tipo === 'perfil' ? `
+              <div>
+                <label style="font-size:.78rem;color:#94a3b8">Selecciona el Perfil Disponible a asignar:</label>
+                <select id="apDemoProf" style="width:100%;margin-top:4px">
+                  ${profOpts.length
+                    ? profOpts.map(pr => `<option value="${pr.id}">${esc(pr.nombre_perfil)} — ${esc(pr.mother_accounts?.correo || pr.mother_accounts?.plataforma || '')}</option>`).join('')
+                    : '<option value="">No hay perfiles disponibles</option>'}
+                </select>
+              </div>
+            ` : `
+              <div>
+                <label style="font-size:.78rem;color:#94a3b8">Código PIN / Activación APK *</label>
+                <input id="apDemoPin" placeholder="Pega aquí el PIN o código generado" style="width:100%;margin-top:4px">
+              </div>
+              <div>
+                <label style="font-size:.78rem;color:#94a3b8">Enlace APK / Instrucciones (opcional)</label>
+                <input id="apDemoLink" placeholder="URL o nota para el revendedor" style="width:100%;margin-top:4px">
+              </div>
+            `}
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div>
+                <label style="font-size:.78rem;color:#94a3b8">Duración</label>
+                <input id="apDemoDurVal" type="number" min="1" value="${dm.duracion_valor}" style="width:100%;margin-top:4px">
+              </div>
+              <div>
+                <label style="font-size:.78rem;color:#94a3b8">Unidad</label>
+                <select id="apDemoDurUni" style="width:100%;margin-top:4px">
+                  <option value="horas" ${dm.duracion_unidad === 'horas' ? 'selected' : ''}>Horas</option>
+                  <option value="dias" ${dm.duracion_unidad === 'dias' ? 'selected' : ''}>Días</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+            <button class="g" onclick="dlg.close()">Cancelar</button>
+            <button id="btnConfirmApDemo" style="background:#00f5a0;color:#03121c;font-weight:800;border:none;border-radius:8px;padding:9px 16px">🚀 Aprobar y Enviar a Portal</button>
+          </div>
+        `;
+        dlg.showModal();
+
+        $('#btnConfirmApDemo').onclick = async () => {
+          const durVal = parseInt($('#apDemoDurVal').value || '1', 10);
+          const durUni = $('#apDemoDurUni').value;
+          const profId = dm.tipo === 'perfil' ? $('#apDemoProf')?.value : null;
+          const datosApk = dm.tipo === 'apk' ? {
+            codigo_pin: ($('#apDemoPin')?.value || '').trim(),
+            enlace_apk: ($('#apDemoLink')?.value || '').trim()
+          } : null;
+
+          if (dm.tipo === 'perfil' && !profId) return toast('No hay perfil disponible seleccionado.');
+          if (dm.tipo === 'apk' && !datosApk.codigo_pin) return toast('Ingresa el PIN o código de activación de la APK.');
+
+          const btn = $('#btnConfirmApDemo');
+          btn.disabled = true;
+          btn.textContent = '⏳ Aprobando...';
+          try {
+            const { error } = await sb.rpc('aprobar_demo', {
+              p_demo_id: dm.id,
+              p_profile_id: profId,
+              p_datos_acceso: datosApk,
+              p_duracion_valor: durVal,
+              p_duracion_unidad: durUni
+            });
+            if (error) throw error;
+            dlg.close();
+            toast('✅ Demo aprobado. El revendedor ya puede ver los datos completos en su portal.');
+            EXTRA.demos(box);
+          } catch (e) {
+            toast('Error: ' + (e.message || e));
+            btn.disabled = false;
+            btn.textContent = '🚀 Aprobar y Enviar a Portal';
+          }
+        };
+      };
+    });
+
+    // Rechazar solicitud
+    box.querySelectorAll('[data-demo-reject]').forEach(b => {
+      b.onclick = async () => {
+        if (!confirm('¿Rechazar esta solicitud de demo?')) return;
+        const { error } = await sb.rpc('finalizar_demo', { p_demo_id: b.dataset.demoReject, p_nuevo_estado: 'rechazado' });
+        if (error) return toast('Error: ' + error.message);
+        toast('Solicitud rechazada.');
+        EXTRA.demos(box);
+      };
+    });
+
+    // Finalizar / Liberar o Marcar Convertido
+    box.querySelectorAll('[data-demo-finish]').forEach(b => {
+      b.onclick = async () => {
+        const st = b.dataset.st;
+        const msg = st === 'convertido'
+          ? '¿Marcar este demo como CONVERTIDO a venta?'
+          : '¿Finalizar este demo y liberar el perfil en inventario (si aplica)?';
+        if (!confirm(msg)) return;
+        const { error } = await sb.rpc('finalizar_demo', { p_demo_id: b.dataset.demoFinish, p_nuevo_estado: st });
+        if (error) return toast('Error: ' + error.message);
+        toast(st === 'convertido' ? '💎 Demo marcado como convertido.' : '🔓 Demo finalizado y perfil liberado.');
+        EXTRA.demos(box);
+      };
+    });
+  } catch (err) {
+    box.innerHTML = `<div class="card"><p style="color:#f87171">Error cargando demos: ${esc(err.message || err)}</p></div>`;
+  }
+};

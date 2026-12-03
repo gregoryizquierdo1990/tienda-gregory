@@ -7701,6 +7701,9 @@ async function portal(){
           <button class="g" id="btnEditPvpPrecios" style="background:rgba(56,189,248,.15);color:#38bdf8;border:1px solid rgba(56,189,248,.4);font-weight:700;padding:10px 16px;border-radius:10px;cursor:pointer;font-size:.85rem">
             ✏️ Editar precios PVP (USD)
           </button>
+          <button class="g" id="btnSolicitarDemo" style="background:rgba(168,85,247,.18);color:#d8b4fe;border:1px solid rgba(168,85,247,.45);font-weight:800;padding:10px 16px;border-radius:10px;cursor:pointer;font-size:.85rem">
+            🎁 Solicitar Demo (APK / Pantalla)
+          </button>
         </div>
 
         <!-- Filtros y control de notificaciones -->
@@ -7869,6 +7872,9 @@ async function portal(){
             </table>
           </div>
         ` : '<p class="mut" style="margin:0;font-size:.85rem">Aún no tienes clientes o perfiles asignados a tu cuenta. Cuando Gregory te vincule clientes o realices compras para tus usuarios aparecerán aquí detallados.</p>'}
+
+        <!-- Mis Demos Solicitados y Activos -->
+        <div id="resellerDemosContainer" style="margin-top:18px"></div>
 
         <!-- Enlace de Referido Oficial -->
         <div style="background:rgba(255,183,3,.06);border:1px dashed rgba(255,183,3,.35);padding:12px 14px;border-radius:12px;margin-top:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
@@ -9122,6 +9128,275 @@ async function portal(){
         };
       }
 
+      // Cargar y renderizar Demos del Revendedor
+      async function loadResellerDemos() {
+        const dBox = app.querySelector('#resellerDemosContainer');
+        if (!dBox) return;
+        try {
+          const { data: myDemos, error } = await sb.from('demos')
+            .select('*')
+            .eq('vendedor_id', S.user.id)
+            .order('created_at', { ascending: false })
+            .limit(30);
+          if (error) return; // Tabla aún no migrada o sin acceso
+          if (!myDemos || !myDemos.length) {
+            dBox.innerHTML = '';
+            return;
+          }
+          const badgeFor = st => ({
+            pendiente: `<span class="pill" style="background:rgba(234,179,8,.15);color:#fde047;border-color:rgba(234,179,8,.35);font-size:.7rem">⏳ Pendiente Aprobación</span>`,
+            activo: `<span class="pill" style="background:rgba(0,245,160,.15);color:#00f5a0;border-color:rgba(0,245,160,.35);font-size:.7rem">✅ Activo / Aprobado</span>`,
+            vencido: `<span class="pill" style="background:rgba(148,163,184,.15);color:#94a3b8;border-color:rgba(148,163,184,.3);font-size:.7rem">⌛ Vencido</span>`,
+            convertido: `<span class="pill" style="background:rgba(56,189,248,.15);color:#38bdf8;border-color:rgba(56,189,248,.35);font-size:.7rem">💎 Convertido a Venta</span>`,
+            rechazado: `<span class="pill" style="background:rgba(239,68,68,.15);color:#f87171;border-color:rgba(239,68,68,.35);font-size:.7rem">❌ Rechazado</span>`,
+            cancelado: `<span class="pill" style="background:rgba(239,68,68,.15);color:#f87171;border-color:rgba(239,68,68,.35);font-size:.7rem">🚫 Cancelado</span>`
+          }[st] || st);
+
+          dBox.innerHTML = `
+            <div style="background:rgba(168,85,247,.06);border:1px solid rgba(168,85,247,.3);border-radius:14px;padding:14px 16px">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+                <h4 style="margin:0;color:#d8b4fe;display:flex;align-items:center;gap:6px">
+                  <span>🎁 Mis Demos (APK &amp; Pantallas)</span>
+                  <span class="pill" style="font-size:.7rem;background:rgba(168,85,247,.18);color:#e9d5ff">${myDemos.length}</span>
+                </h4>
+                <span class="mut" style="font-size:.75rem">Los datos de acceso aparecen automáticamente aquí al ser aprobados por Sede Central.</span>
+              </div>
+              <div class="wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Cliente</th>
+                      <th>Tipo / Servicio</th>
+                      <th>Duración</th>
+                      <th>Estado / Vence</th>
+                      <th>Datos de Acceso</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${myDemos.map(dm => {
+                      const d = dm.datos_acceso || {};
+                      const venceStr = dm.vence_at ? new Date(dm.vence_at).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+                      let accHtml = '<span class="mut" style="font-size:.75rem">Esperando aprobación...</span>';
+                      let copyText = '';
+                      if (dm.estado === 'activo' || dm.estado === 'convertido') {
+                        if (dm.tipo === 'perfil') {
+                          accHtml = `
+                            <div style="font-size:.76rem;line-height:1.45">
+                              <div>📧 <code>${esc(d.correo || 'N/A')}</code></div>
+                              <div>🔑 <code>${esc(d.clave || 'N/A')}</code></div>
+                              <div>👤 Perfil: <b>${esc(d.nombre_perfil || 'N/A')}</b> ${d.pin ? `• PIN: <code>${esc(d.pin)}</code>` : ''}</div>
+                            </div>
+                          `;
+                          copyText = `🎁 *DEMO ${dm.servicio_nombre}* (${dm.duracion_valor} ${dm.duracion_unidad})\n👤 Cliente: ${dm.cliente_nombre}\n📧 Correo: ${d.correo || ''}\n🔑 Clave: ${d.clave || ''}\n📺 Perfil: ${d.nombre_perfil || ''}${d.pin ? `\n🔒 PIN: ${d.pin}` : ''}\n⏳ Vence: ${venceStr}`;
+                        } else {
+                          accHtml = `
+                            <div style="font-size:.76rem;line-height:1.45">
+                              ${d.codigo_pin ? `<div>🔐 PIN/Código: <code>${esc(d.codigo_pin)}</code></div>` : ''}
+                              ${d.usuario ? `<div>👤 Usuario: <code>${esc(d.usuario)}</code></div>` : ''}
+                              ${d.enlace_apk ? `<div>🔗 Link: <a href="${esc(d.enlace_apk)}" target="_blank" style="color:#38bdf8">Descargar/Abrir</a></div>` : ''}
+                              ${d.notas ? `<div class="mut">${esc(d.notas)}</div>` : ''}
+                            </div>
+                          `;
+                          copyText = `🎁 *DEMO APK ${dm.servicio_nombre}* (${dm.duracion_valor} ${dm.duracion_unidad})\n👤 Cliente: ${dm.cliente_nombre}${d.codigo_pin ? `\n🔐 Código/PIN: ${d.codigo_pin}` : ''}${d.usuario ? `\n👤 Usuario: ${d.usuario}` : ''}${d.enlace_apk ? `\n🔗 Enlace: ${d.enlace_apk}` : ''}\n⏳ Vence: ${venceStr}`;
+                        }
+                      } else if (dm.estado === 'vencido' || dm.estado === 'rechazado') {
+                        accHtml = `<span class="mut" style="font-size:.75rem">${esc(dm.notas || 'Demo finalizado')}</span>`;
+                      }
+                      const cleanTel = String(dm.cliente_telefono || '').replace(/\D/g, '');
+                      return `
+                        <tr>
+                          <td><b>${esc(dm.cliente_nombre)}</b>${dm.cliente_telefono ? `<br><span class="mut" style="font-size:.72rem">${esc(dm.cliente_telefono)}</span>` : ''}</td>
+                          <td><span class="pill" style="font-size:.68rem">${dm.tipo === 'apk' ? '📱 APK' : '📺 Pantalla'}</span> <b>${esc(dm.servicio_nombre)}</b></td>
+                          <td><b>${dm.duracion_valor} ${esc(dm.duracion_unidad)}</b></td>
+                          <td>${badgeFor(dm.estado)}<div class="mut" style="font-size:.72rem;margin-top:3px">Vence: ${venceStr}</div></td>
+                          <td>
+                            ${accHtml}
+                            ${copyText ? `
+                              <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+                                <button type="button" class="g" data-clean-copy="${esc(copyText)}" style="padding:3px 8px;font-size:.7rem;font-weight:700">📋 Copiar</button>
+                                ${cleanTel ? `<a class="g" href="https://wa.me/${cleanTel.startsWith('58') ? cleanTel : '58' + cleanTel.replace(/^0/,'')}?text=${encodeURIComponent(copyText)}" target="_blank" rel="noopener noreferrer" style="padding:3px 8px;font-size:.7rem;color:#25d366;border-color:rgba(37,211,102,.4);font-weight:700;text-decoration:none">📲 Enviar WA</a>` : ''}
+                              </div>
+                            ` : ''}
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        } catch(e) {}
+      }
+      loadResellerDemos();
+
+      // Botón Solicitar Demo (Revendedor)
+      const btnSolDemo = app.querySelector('#btnSolicitarDemo');
+      if (btnSolDemo) {
+        btnSolDemo.onclick = async () => {
+          btnSolDemo.disabled = true;
+          btnSolDemo.textContent = '⏳ Cargando disponibilidad...';
+          try {
+            const [{ data: prods }, { data: availProfs }] = await Promise.all([
+              sb.from('products').select('id,nombre,categoria,tipo,activo').eq('activo', true).order('nombre'),
+              sb.from('profiles_inventory').select('id,product_id,products(nombre),mother_accounts(plataforma)').eq('estado', 'disponible')
+            ]);
+
+            // Agrupar productos con perfiles disponibles
+            const availCountByProd = {};
+            (availProfs || []).forEach(p => {
+              if (p.product_id) {
+                availCountByProd[p.product_id] = (availCountByProd[p.product_id] || 0) + 1;
+              }
+            });
+
+            const perfilProds = (prods || []).filter(p => (availCountByProd[p.id] || 0) > 0);
+            const apkProds = (prods || []).filter(p =>
+              /apk|xuper|tv|magis|telelatino|flujotv|drama|reelshort|cineflix|suptv|movibox|digitalvision/i.test((p.nombre || '') + ' ' + (p.categoria || ''))
+            );
+
+            $('#dlgBody').innerHTML = `
+              <h3 style="margin:0 0 8px;color:#d8b4fe">🎁 Solicitar Demo para Cliente</h3>
+              <p class="mut" style="font-size:.82rem;margin:0 0 14px">
+                Solicita un acceso de prueba (<b>APK</b> o <b>Pantalla</b> con disponibilidad). Gregory recibirá la notificación y al aprobarla verás los datos completos en tu portal.
+              </p>
+              <div style="display:grid;gap:10px">
+                <div>
+                  <label style="font-size:.78rem;color:#94a3b8">Tipo de Demo</label>
+                  <select id="demoReqTipo" style="width:100%;margin-top:4px">
+                    <option value="perfil">📺 Perfil / Pantalla (Solo membresías con disponibilidad)</option>
+                    <option value="apk">📱 Aplicación APK</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="font-size:.78rem;color:#94a3b8">Servicio / Membresía</label>
+                  <select id="demoReqProd" style="width:100%;margin-top:4px"></select>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                  <div>
+                    <label style="font-size:.78rem;color:#94a3b8">Nombre del Cliente *</label>
+                    <input id="demoReqCliNom" placeholder="Ej: Carlos Pérez" style="width:100%;margin-top:4px">
+                  </div>
+                  <div>
+                    <label style="font-size:.78rem;color:#94a3b8">WhatsApp Cliente (opcional)</label>
+                    <input id="demoReqCliTel" placeholder="04141234567" style="width:100%;margin-top:4px">
+                  </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                  <div>
+                    <label style="font-size:.78rem;color:#94a3b8">Tiempo de Duración *</label>
+                    <input id="demoReqDurVal" type="number" min="1" value="24" style="width:100%;margin-top:4px">
+                  </div>
+                  <div>
+                    <label style="font-size:.78rem;color:#94a3b8">Unidad *</label>
+                    <select id="demoReqDurUni" style="width:100%;margin-top:4px">
+                      <option value="horas">Horas</option>
+                      <option value="dias">Días</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label style="font-size:.78rem;color:#94a3b8">Notas adicionales (opcional)</label>
+                  <input id="demoReqNotas" placeholder="Ej: Quiere probar en Smart TV antes de pagar el mes" style="width:100%;margin-top:4px">
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+                <button class="g" id="btnCancelDemoReq">Cancelar</button>
+                <button id="btnSendDemoReq" style="background:linear-gradient(135deg,#a855f7,#7e22ce);color:#fff;font-weight:800;border:none;border-radius:8px;padding:9px 16px">🚀 Enviar Solicitud</button>
+              </div>
+            `;
+
+            const selTipo = $('#demoReqTipo');
+            const selProd = $('#demoReqProd');
+            const fillProds = () => {
+              if (selTipo.value === 'perfil') {
+                selProd.innerHTML = perfilProds.length
+                  ? perfilProds.map(p => `<option value="${p.id}" data-nom="${esc(p.nombre)}">${esc(p.nombre)} (${availCountByProd[p.id]} disponibles)</option>`).join('')
+                  : '<option value="">No hay perfiles disponibles en inventario ahora</option>';
+              } else {
+                const list = apkProds.length ? apkProds : (prods || []);
+                selProd.innerHTML = list.map(p => `<option value="${p.id}" data-nom="${esc(p.nombre)}">${esc(p.nombre)}</option>`).join('');
+              }
+            };
+            fillProds();
+            selTipo.onchange = fillProds;
+            dlg.showModal();
+
+            $('#btnCancelDemoReq').onclick = () => dlg.close();
+            $('#btnSendDemoReq').onclick = async () => {
+              const tipo = selTipo.value;
+              const prodId = selProd.value;
+              const opt = selProd.options[selProd.selectedIndex];
+              const srvNom = opt?.dataset?.nom || '';
+              const cliNom = ($('#demoReqCliNom').value || '').trim();
+              const cliTel = ($('#demoReqCliTel').value || '').trim();
+              const durVal = parseInt($('#demoReqDurVal').value || '0', 10);
+              const durUni = $('#demoReqDurUni').value;
+              const notas = ($('#demoReqNotas').value || '').trim();
+
+              if (!prodId || !srvNom) return toast('No hay servicio válido/disponible seleccionado.');
+              if (!cliNom) return toast('Ingresa el nombre del cliente para el demo.');
+              if (!durVal || durVal < 1) return toast('Indica un tiempo de duración válido.');
+
+              const btnS = $('#btnSendDemoReq');
+              btnS.disabled = true;
+              btnS.textContent = '⏳ Enviando...';
+
+              try {
+                const rvdNombre = S.me?.nombre || S.user?.user_metadata?.full_name || 'Revendedor';
+                const { error: insErr } = await sb.from('demos').insert({
+                  tipo,
+                  product_id: prodId,
+                  servicio_nombre: srvNom,
+                  cliente_nombre: cliNom,
+                  cliente_telefono: cliTel || null,
+                  vendedor_id: S.user.id,
+                  vendedor_nombre: rvdNombre,
+                  duracion_valor: durVal,
+                  duracion_unidad: durUni,
+                  estado: 'pendiente',
+                  notas: notas || null,
+                  solicitado_por: S.user.id
+                });
+                if (insErr) throw insErr;
+
+                // Notificar a Gregory por Telegram
+                fetch('/api/notify-event', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    type: 'solicitud_demo',
+                    data: {
+                      vendedor_nombre: rvdNombre,
+                      cliente_nombre: cliNom,
+                      telefono: cliTel,
+                      tipo,
+                      servicio_nombre: srvNom,
+                      duracion_valor: durVal,
+                      duracion_unidad: durUni,
+                      notas
+                    }
+                  })
+                }).catch(() => {});
+
+                dlg.close();
+                toast('✅ Solicitud de Demo enviada a Gregory. Apenas sea aprobada verás los accesos aquí.');
+                loadResellerDemos();
+              } catch (e) {
+                toast('Error enviando solicitud: ' + (e.message || e));
+                btnS.disabled = false;
+                btnS.textContent = '🚀 Enviar Solicitud';
+              }
+            };
+          } catch (err) {
+            toast('Error cargando disponibilidad: ' + (err.message || err));
+          } finally {
+            btnSolDemo.disabled = false;
+            btnSolDemo.textContent = '🎁 Solicitar Demo (APK / Pantalla)';
+          }
+        };
+      }
+
       // Botón copiar catálogo WhatsApp
       const btnCopyCat = app.querySelector('#btnCopyCatalogoWhatsApp');
       if(btnCopyCat){
@@ -9726,6 +10001,7 @@ const ADMIN_MENU_OPERACIONES = [
       { id: 'resellers', label: 'Red de Revendedores', icon: '🤝' },
       { id: 'mother_accounts', label: 'Cuentas Madre', icon: '🏢' },
       { id: 'profiles_inventory', label: 'Perfiles & Pantallas', icon: '📺' },
+      { id: 'demos', label: 'Demos & Pruebas', icon: '🎁' },
       { id: 'products', label: 'Productos', icon: '📦' },
       { id: 'categories', label: 'Categorías', icon: '🏷️' },
       { id: 'banners', label: 'Banners & Popups', icon: '🎨' },

@@ -357,6 +357,29 @@ ${perfil ? `👤 <b>Perfil:</b> <code>${perfil}</code>\n` : ''}${pin ? `🔒 <b>
       break;
     }
 
+    // 10. SOLICITUD DE DEMO (APK / PERFIL) POR REVENDEDOR
+    case 'solicitud_demo': {
+      const rvdNom = escHtml(data.vendedor_nombre || 'Revendedor');
+      const cliNom = escHtml(data.cliente_nombre || 'Cliente');
+      const srv = escHtml(data.servicio_nombre || 'Servicio');
+      const tipoLabel = data.tipo === 'apk' ? '📱 Aplicación APK' : '📺 Perfil / Pantalla';
+      const dur = `${Number(data.duracion_valor || 24)} ${escHtml(data.duracion_unidad || 'horas')}`;
+      const notas = escHtml(data.notas || '');
+
+      plainMsg = `🎁 ¡SOLICITUD DE DEMO! ${rvdNom} pide ${srv} (${dur}) para ${cliNom}.`;
+      htmlMsg = `🎁 <b>¡NUEVA SOLICITUD DE DEMO!</b>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🤝 <b>Revendedor:</b> <b>${rvdNom}</b>
+👤 <b>Cliente:</b> <b>${cliNom}</b>
+📱 <b>WhatsApp Cliente:</b> ${waLink ? `<a href="${waLink}">+${cleanPhone}</a>` : 'No registrado'}
+🏷️ <b>Tipo:</b> ${tipoLabel}
+📦 <b>Servicio:</b> <b>${srv}</b>
+⏱️ <b>Duración Solicitada:</b> <b>${dur}</b>
+${notas ? `📝 <b>Notas:</b> ${notas}\n` : ''}━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+👉 <a href="${siteUrl}/#admin/demos">Aprobar y entregar Demo en Panel Admin</a>`;
+      break;
+    }
+
     default: {
       plainMsg = `🔔 Aviso: ${JSON.stringify(data).slice(0, 200)}`;
       htmlMsg = `🔔 <b>AVISO DEL SISTEMA</b><br><code>${escHtml(JSON.stringify(data, null, 2))}</code>`;
