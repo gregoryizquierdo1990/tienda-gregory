@@ -8,6 +8,8 @@ GRANT EXECUTE ON FUNCTION public.conciliar_pedido_binance(text,text,numeric,text
 
 REVOKE EXECUTE ON FUNCTION public.verificar_orden_binance_buffer(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.verificar_orden_binance_buffer(uuid) TO service_role;
+ALTER FUNCTION public.conciliar_pedido_binance(text,text,numeric,text,text,text,jsonb) SET search_path = public, extensions;
+ALTER FUNCTION public.verificar_orden_binance_buffer(uuid) SET search_path = public, extensions;
 
 -- Evitar que los endpoints administrativos tengan permisos heredados de PUBLIC/anon.
 REVOKE EXECUTE ON FUNCTION public.admin_set_order_apk_pin(uuid,text) FROM PUBLIC, anon;
