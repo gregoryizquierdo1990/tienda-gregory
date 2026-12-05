@@ -130,6 +130,24 @@ END;
 $migration$;
 
 
+
+-- Serializar conciliaciones globales del mismo ID de pago para evitar doble entrega.
+DO $migration$
+DECLARE
+  v_def text;
+  v_old text := '  v_clean_tx := coalesce(trim(p_transaction_id), '''');';
+BEGIN
+  SELECT pg_get_functiondef('public.conciliar_pedido_binance(text,text,numeric,text,text,text,jsonb)'::regprocedure) INTO v_def;
+  IF position(v_old in v_def) = 0 THEN
+    RAISE EXCEPTION 'No se pudo fijar el bloqueo idempotente en conciliar_pedido_binance; definición inesperada';
+  END IF;
+  v_def := replace(v_def, v_old, v_old || E'\n  PERFORM pg_advisory_xact_lock(hashtext(v_clean_ord));');
+  EXECUTE v_def;
+  ALTER FUNCTION public.conciliar_pedido_binance(text,text,numeric,text,text,text,jsonb) SET search_path = public, extensions;
+END;
+$migration$;
+
+
 -- Conciliación Binance para checkout: limita el match a la orden del usuario autenticado.
 -- La conciliación global permanece reservada a service_role.
 CREATE OR REPLACE FUNCTION public.conciliar_pedido_binance_checkout(
@@ -167,6 +185,7 @@ BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Usuario no autenticado';
   END IF;
+  PERFORM pg_advisory_xact_lock(hashtext(v_clean_ord));
   IF p_order_id IS NULL OR v_clean_ord = '' OR p_monto_usdt IS NULL OR p_monto_usdt <= 0 THEN
     RAISE EXCEPTION 'Datos de pago inválidos';
   END IF;
