@@ -44,7 +44,8 @@ GRANT SELECT ON TABLE public.franchises TO authenticated;
 -- La tienda necesita una ficha pública mínima. La vista se ejecuta con el
 -- propietario (postgres), pero solo proyecta campos no sensibles. Así se evita
 -- conceder SELECT anon sobre la tabla base o exponer teléfono/correo del titular.
-CREATE OR REPLACE VIEW public.public_franchises
+DROP VIEW IF EXISTS public.public_franchises;
+CREATE VIEW public.public_franchises
 WITH (security_barrier = true, security_invoker = false)
 AS
 SELECT id, subdominio, nombre_comercial, logo_url, color_primario, estado
