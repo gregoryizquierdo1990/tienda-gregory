@@ -1,15 +1,15 @@
 // Endpoint Serverless: Auto-Conciliación de Pagos con Binance Pay (USDT)
 // ==============================================================================
 import crypto from 'node:crypto';
-import { U, K, sbRest, getSecret } from './_lib.js';
+import { U, K, sbRest, getSecret, requireUser, requireAdmin } from './_lib.js';
 
-const RAMSES_BOT_TOKEN = '9010437688:AAGJ6VaBNo_vls_zdgw4QA-Ol6Tce6D3mQY';
 const GREGORY_CHAT_ID = '1252102820';
 
 // Notifica a Gregory en su chat personal por Telegram (@agenteramses_bot)
 async function notifyGregoryTelegram(text) {
   try {
-    const token = (await getSecret('telegram_token')) || RAMSES_BOT_TOKEN;
+    const token = (await getSecret('telegram_token')) || process.env.TELEGRAM_BOT_TOKEN;
+    if (!token) { console.error('TELEGRAM_BOT_TOKEN no configurado'); return; }
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -28,7 +28,8 @@ async function notifyGregoryTelegram(text) {
 async function notifyCustomerTelegram(chatId, text) {
   if (!chatId) return;
   try {
-    const token = (await getSecret('telegram_token')) || RAMSES_BOT_TOKEN;
+    const token = (await getSecret('telegram_token')) || process.env.TELEGRAM_BOT_TOKEN;
+    if (!token) { console.error('TELEGRAM_BOT_TOKEN no configurado'); return; }
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -155,17 +156,47 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
 
   try {
+    const body = req.body || {};
+    const specificOrderId = body.order_id || req.query?.order_id;
+    let checkoutSession = null;
+    let checkoutOrderId = null;
+
+    // La sincronización global de transacciones es exclusiva del administrador.
+    if (body.action === 'sync') {
+      const admin = await requireAdmin(req, res);
+      if (!admin) return;
+    } else if (specificOrderId) {
+      // Checkout autenticado: validar propiedad y conciliar exclusivamente esa orden.
+      checkoutSession = await requireUser(req, res);
+      if (!checkoutSession) return;
+      checkoutOrderId = String(specificOrderId);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(checkoutOrderId)) {
+        return res.status(400).json({ error: 'Orden inválida' });
+      }
+      const owned = await sbRest(`orders?id=eq.${encodeURIComponent(checkoutOrderId)}&select=id,customer_id&limit=1`);
+      if (!owned?.length || owned[0].customer_id !== checkoutSession.user.id) {
+        return res.status(404).json({ error: 'Orden no encontrada' });
+      }
+      const bufResult = await sbRest('rpc/verificar_orden_binance_buffer', {
+        method: 'POST',
+        body: JSON.stringify({ p_order_id: checkoutOrderId })
+      });
+      if (bufResult?.matched) {
+        await sendBinanceDeliveryReceipt(bufResult);
+        return res.status(200).json({ ok: true, matched: true, action: 'delivered' });
+      }
+    } else {
+      return res.status(400).json({ error: 'Acción no válida' });
+    }
+
     const apiKey = (await getSecret('binance_api_key')) || process.env.BINANCE_API_KEY;
     const secretKey = (await getSecret('binance_secret_key')) || process.env.BINANCE_SECRET_KEY;
-
     if (!apiKey || !secretKey) {
       return res.status(500).json({ error: 'Credenciales de Binance Pay no configuradas en secrets' });
     }
-
-    const body = req.body || {};
-    const specificOrderId = body.order_id || req.query?.order_id;
 
     // 1. Obtener transacciones de Binance Pay
     let txList = [];
@@ -173,17 +204,6 @@ export default async function handler(req, res) {
       txList = await fetchBinancePayTransactions(apiKey, secretKey);
     } catch (errFetch) {
       console.error('Error consultando Binance Pay API:', errFetch);
-      // Si falló Binance API pero piden verificar una orden contra buffer existente:
-      if (specificOrderId) {
-        const bufResult = await sbRest('rpc/verificar_orden_binance_buffer', {
-          method: 'POST',
-          body: JSON.stringify({ p_order_id: specificOrderId })
-        });
-        if (bufResult?.matched) {
-          await sendBinanceDeliveryReceipt(bufResult);
-          return res.status(200).json({ ok: true, matched: true, action: 'delivered', data: bufResult });
-        }
-      }
       return res.status(502).json({ error: 'No se pudo conectar con la API de Binance', details: errFetch.message });
     }
 
@@ -202,38 +222,48 @@ export default async function handler(req, res) {
       const payerBinanceId = tx.payerInfo?.binanceId ? String(tx.payerInfo.binanceId) : '';
       const note = tx.note || '';
 
-      const rpcRes = await sbRest('rpc/conciliar_pedido_binance', {
-        method: 'POST',
-        body: JSON.stringify({
-          p_binance_order_id: binanceOrderId,
-          p_transaction_id: transactionId,
-          p_monto_usdt: amountNum,
-          p_payer_name: payerName,
-          p_payer_id: payerBinanceId,
-          p_note: note,
-          p_raw: tx
-        })
-      });
-
-      if (rpcRes?.matched) {
-        matchedCount++;
-        matches.push(rpcRes);
-        await sendBinanceDeliveryReceipt(rpcRes);
+      if (checkoutSession) {
+        const rpcRes = await sbRest('rpc/conciliar_pedido_binance_checkout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${checkoutSession.token}` },
+          body: JSON.stringify({
+            p_order_id: checkoutOrderId,
+            p_binance_order_id: binanceOrderId,
+            p_transaction_id: transactionId,
+            p_monto_usdt: amountNum,
+            p_payer_name: payerName,
+            p_payer_id: payerBinanceId,
+            p_note: note,
+            p_raw: tx
+          })
+        });
+        if (rpcRes?.matched) {
+          await sendBinanceDeliveryReceipt(rpcRes);
+          return res.status(200).json({ ok: true, matched: true, action: 'delivered' });
+        }
+      } else {
+        const rpcRes = await sbRest('rpc/conciliar_pedido_binance', {
+          method: 'POST',
+          body: JSON.stringify({
+            p_binance_order_id: binanceOrderId,
+            p_transaction_id: transactionId,
+            p_monto_usdt: amountNum,
+            p_payer_name: payerName,
+            p_payer_id: payerBinanceId,
+            p_note: note,
+            p_raw: tx
+          })
+        });
+        if (rpcRes?.matched) {
+          matchedCount++;
+          matches.push(rpcRes);
+          await sendBinanceDeliveryReceipt(rpcRes);
+        }
       }
     }
 
-    // 3. Si se pasó una orden específica desde el frontend, intentar verificar contra buffer
-    let orderResult = null;
-    if (specificOrderId) {
-      orderResult = await sbRest('rpc/verificar_orden_binance_buffer', {
-        method: 'POST',
-        body: JSON.stringify({ p_order_id: specificOrderId })
-      });
-      if (orderResult?.matched) {
-        matchedCount++;
-        matches.push(orderResult);
-        await sendBinanceDeliveryReceipt(orderResult);
-      }
+    if (checkoutSession) {
+      return res.status(200).json({ ok: true, matched: false, transactionsReceived: txList.length });
     }
 
     return res.status(200).json({
@@ -241,7 +271,7 @@ export default async function handler(req, res) {
       service: 'Binance Pay Auto-Conciliación',
       transactionsReceived: txList.length,
       matchedCount,
-      orderResult: orderResult || (matches[0] || null),
+      orderResult: matches[0] || null,
       timestamp: new Date().toISOString()
     });
 

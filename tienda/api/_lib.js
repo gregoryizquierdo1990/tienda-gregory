@@ -7,6 +7,18 @@ export const sbRest = async (path, opts = {}) => {
 };
 export const getSecret = async n => (await sbRest(`secrets?name=eq.${n}&select=value`))?.[0]?.value;
 export const setSecret = (name, value) => sbRest('secrets?on_conflict=name', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ name, value }) });
+// Valida una sesión Supabase y conserva el JWT del usuario para RPCs con auth.uid().
+export async function requireUser(req, res) {
+  if (req.method !== 'POST') { res.status(405).json({ error: 'Método no permitido' }); return null; }
+  const authorization = req.headers.authorization || '';
+  const token = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  if (!token) { res.status(401).json({ error: 'No autenticado' }); return null; }
+  const r = await fetch(`${U}/auth/v1/user`, { headers: { apikey: K, Authorization: `Bearer ${token}` } });
+  if (!r.ok) { res.status(401).json({ error: 'Sesión inválida' }); return null; }
+  const user = await r.json();
+  return { user, token };
+}
+
 // Solo el administrador (correo autorizado + sesión iniciada con Google) puede usar estos endpoints
 export async function requireAdmin(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'Método no permitido' }); return null; }

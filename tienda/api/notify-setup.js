@@ -1,6 +1,6 @@
 // Activa las notificaciones: genera llaves VAPID (push) y el secreto de la base de datos, y guarda tu ID de Telegram.
 // También maneja el envío de prueba (/api/notify-test) y la vinculación del bot (@Diego1asistente_bot / /api/telegram-setup).
-import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { requireAdmin, getSecret, setSecret, sbRest } from './_lib.js';
 import { sendAll } from './_notify.js';
 
@@ -20,12 +20,12 @@ export default async function handler(req, res) {
     if (!/^\d+:[\w-]{30,}$/.test(token)) return res.status(400).json({ error: 'Token inválido' });
     const me = await (await fetch(`https://api.telegram.org/bot${token}/getMe`)).json();
     if (!me.ok) return res.status(400).json({ error: 'Telegram rechazó el token' });
-    const secret = crypto.randomUUID().replaceAll('-', '');
+    const secret = randomUUID().replaceAll('-', '');
     const host = `https://${req.headers['x-forwarded-host'] || req.headers.host}`;
     const w = await (await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: `${host}/api/telegram`, secret_token: secret, allowed_updates: ['message'] })
+      body: JSON.stringify({ url: `${host}/api/telegram`, secret_token: secret, allowed_updates: ['message', 'callback_query'] })
     })).json();
     if (!w.ok) return res.status(400).json({ error: 'No se pudo registrar el webhook' });
     await setSecret('telegram_token', token);

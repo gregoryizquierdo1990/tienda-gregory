@@ -63,7 +63,7 @@ CREATE POLICY "admin_read" ON public.admins
   AS PERMISSIVE
   FOR SELECT
   TO authenticated
-  USING (true)
+  USING (is_admin())
 ;
 
 DROP POLICY IF EXISTS "admin_all" ON public.banners;
@@ -191,25 +191,21 @@ CREATE POLICY "fq_app_auth_all" ON public.franchise_applications
   AS PERMISSIVE
   FOR ALL
   TO authenticated
-  USING (true)
-  WITH CHECK (true)
+  USING (is_admin())
+  WITH CHECK (is_admin())
 ;
 
 DROP POLICY IF EXISTS "fq_wallet_anon_select" ON public.franchise_wallet_ledger;
-CREATE POLICY "fq_wallet_anon_select" ON public.franchise_wallet_ledger
-  AS PERMISSIVE
-  FOR SELECT
-  TO anon
-  USING (true)
-;
+-- No se permite leer el libro mayor de franquicias desde sesiones anonimas.
+
 
 DROP POLICY IF EXISTS "fq_wallet_auth_all" ON public.franchise_wallet_ledger;
 CREATE POLICY "fq_wallet_auth_all" ON public.franchise_wallet_ledger
   AS PERMISSIVE
   FOR ALL
   TO authenticated
-  USING (true)
-  WITH CHECK (true)
+  USING (is_admin())
+  WITH CHECK (is_admin())
 ;
 
 DROP POLICY IF EXISTS "franchises_admin" ON public.franchises;
@@ -226,17 +222,14 @@ CREATE POLICY "franchises_admin_full" ON public.franchises
   AS PERMISSIVE
   FOR ALL
   TO authenticated
-  USING (true)
-  WITH CHECK (true)
+  USING (is_admin())
+  WITH CHECK (is_admin())
 ;
 
 DROP POLICY IF EXISTS "franchises_public_select" ON public.franchises;
-CREATE POLICY "franchises_public_select" ON public.franchises
-  AS PERMISSIVE
-  FOR SELECT
-  TO public
-  USING (true)
-;
+-- El acceso publico se realiza mediante la vista publica de franquicias,
+-- nunca directamente sobre la tabla con datos del titular y del contrato.
+
 
 DROP POLICY IF EXISTS "admin_all" ON public.google_integrations;
 CREATE POLICY "admin_all" ON public.google_integrations

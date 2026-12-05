@@ -1333,10 +1333,22 @@ const EXTRA = {
       if (activeBox) box = activeBox;
       else return;
     }
-    box.innerHTML = `<p class="mut">Avisos de pedidos, recargas, incidencias y vencimientos del día por <b>Telegram</b> y <b>push</b>: llegan aunque la app esté cerrada. Para Telegram, el bot debe estar conectado (pestaña telegram) y debes haberle escrito /start.</p>
+    box.innerHTML = `<p class="mut">Avisos de pedidos, recargas, incidencias y vencimientos del día por <b>Telegram</b> y <b>push</b>: llegan aunque la app esté cerrada. Para Telegram, el bot debe estar conectado y debes haberle escrito /start.</p>
+    <label class="mut">Token nuevo de Telegram (solo para conectar o rotar el bot)</label>
+    <div class="row"><input id="tg-bot-token" type="password" autocomplete="off" placeholder="Token generado por BotFather" style="max-width:360px"><button id="tg-connect">Conectar / rotar bot</button></div>
+    <p class="mut">Genera un token nuevo en BotFather después de revocar el expuesto. Se enviará por HTTPS, se guardará en Supabase y el webhook seguro se actualizará automáticamente. El campo se limpiará al terminar.</p>
     <label class="mut">Tu ID de Telegram</label><input id="tg" value="${esc(cfg?.value?.telegram_chat_id || '')}" inputmode="numeric" style="max-width:260px">
     <div class="row" style="margin:10px 0"><button id="n1">1. Activar / guardar</button><button id="n2">2. Activar push en este dispositivo</button><button class="g" id="n3">Enviar prueba</button></div>
     <h3>Dispositivos con push (${(subs || []).length})</h3>${(subs || []).map(s => `<div class="row card" style="margin-bottom:6px;justify-content:space-between"><span class="mut">${esc((s.user_agent || '').slice(0, 70))} · ${esc(String(s.created_at).slice(0, 10))}</span><button class="d" data-del="${s.id}">Quitar</button></div>`).join('') || '<p class="mut">Ninguno todavía.</p>'}`;
+    const bTgConnect = box.querySelector('#tg-connect');
+    if (bTgConnect) bTgConnect.onclick = e => run(e.target, async () => {
+      const field = box.querySelector('#tg-bot-token');
+      const token = (field?.value || '').trim();
+      if (!token) throw new Error('Pega primero el token nuevo de BotFather.');
+      const result = await api('/api/telegram-setup', { token });
+      if (field) field.value = '';
+      return `Bot @${result.bot} conectado. Webhook seguro actualizado.`;
+    });
     const bN1 = box.querySelector('#n1') || document.querySelector('#n1');
     if (bN1) bN1.onclick = e => run(e.target, async () => { await api('/api/notify-setup', { telegram_chat_id: ($('#tg')?.value || '').trim() }); return 'Notificaciones activadas y datos guardados.'; });
     const bN2 = box.querySelector('#n2') || document.querySelector('#n2');
@@ -1799,9 +1811,12 @@ const EXTRA = {
         const origHtml = btnSyncBinance.innerHTML;
         btnSyncBinance.innerHTML = '⏳ Conectando con Binance...';
         try {
+          const { data: sessionData } = await sb.auth.getSession();
+          const accessToken = sessionData?.session?.access_token;
+          if (!accessToken) throw new Error('Sesión de administrador no disponible.');
           const res = await fetch('/api/conciliar-binance', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
             body: JSON.stringify({ action: 'sync' })
           });
           const data = await res.json();

@@ -5653,15 +5653,17 @@ async function buyDlg(id){
       let autoConciliado = false;
       if (isAutoMethod && ordId) {
         try {
-          const { data: bdvMatch } = await sb.rpc('verificar_orden_bdv_buffer', { p_order_id: ordId });
-          if (bdvMatch?.matched) {
-            autoConciliado = true;
-            fetch('/api/conciliar-bdv', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'notify_buffer_match', data: bdvMatch })
-            }).catch(e => console.warn('Error notificando buffer match:', e));
-          }
+          const { data: sessionData } = await sb.auth.getSession();
+          const accessToken = sessionData?.session?.access_token;
+          if (!accessToken) throw new Error('Sesión no disponible para verificar el pago.');
+          const bdvRes = await fetch('/api/conciliar-bdv', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+            body: JSON.stringify({ action: 'notify_buffer_match', order_id: ordId })
+          });
+          const bdvData = await bdvRes.json();
+          if (!bdvRes.ok) throw new Error(bdvData.error || 'No se pudo verificar el pago BDV');
+          if (bdvData?.matched) autoConciliado = true;
         } catch(eBdv) {
           console.warn('Verificación buffer BDV:', eBdv);
         }
@@ -5670,15 +5672,17 @@ async function buyDlg(id){
       // Si el método seleccionado es Binance Pay, verificar y auto-conciliar de inmediato vía API
       if (isAutoBinance && ordId) {
         try {
+          const { data: sessionData } = await sb.auth.getSession();
+          const accessToken = sessionData?.session?.access_token;
+          if (!accessToken) throw new Error('Sesión no disponible para verificar Binance Pay.');
           const bRes = await fetch('/api/conciliar-binance', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
             body: JSON.stringify({ order_id: ordId })
           });
           const bData = await bRes.json();
-          if (bData?.orderResult?.matched || bData?.matchedCount > 0) {
-            autoConciliado = true;
-          }
+          if (!bRes.ok) throw new Error(bData.error || 'No se pudo verificar Binance Pay');
+          if (bData?.matched) autoConciliado = true;
         } catch(eBin) {
           console.warn('Verificación Binance Pay:', eBin);
         }
@@ -7151,10 +7155,18 @@ function loginDlg(mode = 'login'){
           error = null;
         } else {
           try {
-            const { data: realEmail } = await sb.rpc('obtener_email_login', { p_telefono: cleanDigits });
-            if(realEmail && realEmail !== loginEmail && realEmail !== altEmail){
-              const retryReal = await sb.auth.signInWithPassword({ email: realEmail, password: pwVal });
-              if(!retryReal.error) error = null;
+            const loginRes = await fetch('/api/login-telefono', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ telefono: cleanDigits, password: pwVal })
+            });
+            const loginData = await loginRes.json();
+            if (loginRes.ok && loginData.access_token && loginData.refresh_token) {
+              const { error: sessionError } = await sb.auth.setSession({
+                access_token: loginData.access_token,
+                refresh_token: loginData.refresh_token
+              });
+              if (!sessionError) error = null;
             }
           } catch(e){}
         }
