@@ -22,6 +22,7 @@ DROP POLICY IF EXISTS "fq_wallet_anon_select" ON public.franchise_wallet_ledger;
 DROP POLICY IF EXISTS "fq_wallet_auth_all" ON public.franchise_wallet_ledger;
 DROP POLICY IF EXISTS "franchise_wallet_anon_select" ON public.franchise_wallet_ledger;
 DROP POLICY IF EXISTS "franchise_wallet_auth_all" ON public.franchise_wallet_ledger;
+DROP POLICY IF EXISTS "franchise_wallet_admin_all" ON public.franchise_wallet_ledger;
 CREATE POLICY "franchise_wallet_admin_all" ON public.franchise_wallet_ledger
   FOR ALL TO authenticated
   USING (is_admin())
@@ -39,5 +40,5 @@ CREATE POLICY "franchises_admin" ON public.franchises
 
 -- Reforzar que la vista publica (si existe) solo exponga los campos publicos
 -- esperados por la tienda. No se concede SELECT anon sobre la tabla base.
-REVOKE SELECT ON TABLE public.franchises FROM anon;
+REVOKE SELECT ON TABLE public.franchises FROM anon, PUBLIC;
 GRANT SELECT ON TABLE public.franchises TO authenticated;
