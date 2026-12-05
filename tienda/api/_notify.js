@@ -12,25 +12,29 @@ export const BOTS = {
   ramses: {
     name: 'Ramses',
     username: 'agenteramses_bot',
-    token: '9010437688:AAGJ6VaBNo_vls_zdgw4QA-Ol6Tce6D3mQY',
+    tokenSecret: 'telegram_token',
+    envName: 'TELEGRAM_BOT_TOKEN',
     role: 'Orquestador Inteligente, Supervisor & Reportes'
   },
   esteban: {
     name: 'Esteban',
     username: 'agenteesteban_bot',
-    token: '9281654307:AAFOfFL0PlLFHAyaoGRyBlhz-faKrFqV8E4',
+    tokenSecret: 'telegram_esteban_bot_token',
+    envName: 'TELEGRAM_ESTEBAN_BOT_TOKEN',
     role: 'Reporte Matutino 8:00 AM'
   },
   sahara: {
     name: 'Sahara',
     username: 'agentesahara_bot',
-    token: '9130459367:AAGpInOIOdln8MrxmcUZqhP6y0q-Zc-CDl8',
+    tokenSecret: 'telegram_sahara_bot_token',
+    envName: 'TELEGRAM_SAHARA_BOT_TOKEN',
     role: 'Finanzas & Despachos Zeny'
   },
   milos: {
     name: 'Milos',
     username: 'agentemilos_bot',
-    token: '9018604803:AAGrRViH6W6Ct2FTP65RqbUga6u0uFZ6gDg',
+    tokenSecret: 'telegram_milos_bot_token',
+    envName: 'TELEGRAM_MILOS_BOT_TOKEN',
     role: 'Externo / Desvinculado'
   }
 };
@@ -38,7 +42,12 @@ export const BOTS = {
 export async function sendTelegramBot(botKey = 'ramses', msgHtml, plainMsg, targetChatId = null) {
   try {
     const botCfg = BOTS[botKey] || BOTS.ramses;
-    const token = botCfg.token;
+    const dedicatedToken = (await getSecret(botCfg.tokenSecret)) || process.env[botCfg.envName];
+    const usingRamsesFallback = !dedicatedToken && botKey !== 'ramses';
+    const token = dedicatedToken || (usingRamsesFallback
+      ? ((await getSecret('telegram_token')) || process.env.TELEGRAM_BOT_TOKEN)
+      : null);
+    const activeBotName = usingRamsesFallback ? 'Ramses (respaldo)' : botCfg.name;
     const chatId = targetChatId || ADMIN_CHAT_ID;
 
     if (!chatId || !token) {
@@ -72,10 +81,10 @@ export async function sendTelegramBot(botKey = 'ramses', msgHtml, plainMsg, targ
 
     if (!r.ok) {
       const errText = await r.text();
-      return { ok: false, error: `Telegram (${botCfg.name}): ${errText.slice(0, 160)}` };
+      return { ok: false, error: `Telegram (${activeBotName}): ${errText.slice(0, 160)}` };
     }
 
-    return { ok: true, bot: botCfg.name };
+    return { ok: true, bot: activeBotName };
   } catch (err) {
     return { ok: false, error: `Telegram (${botKey}): ${err.message}` };
   }
