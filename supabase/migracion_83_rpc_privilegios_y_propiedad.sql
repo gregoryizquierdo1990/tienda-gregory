@@ -11,6 +11,12 @@ GRANT EXECUTE ON FUNCTION public.verificar_orden_binance_buffer(uuid) TO service
 ALTER FUNCTION public.conciliar_pedido_binance(text,text,numeric,text,text,text,jsonb) SET search_path = public, extensions;
 ALTER FUNCTION public.verificar_orden_binance_buffer(uuid) SET search_path = public, extensions;
 
+-- La resolución de correo por teléfono queda disponible solo al backend.
+-- El endpoint de login devuelve tokens de sesión, nunca el correo resuelto.
+REVOKE EXECUTE ON FUNCTION public.obtener_email_login(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.obtener_email_login(text) TO service_role;
+ALTER FUNCTION public.obtener_email_login(text) SET search_path = public, extensions;
+
 -- Evitar que los endpoints administrativos tengan permisos heredados de PUBLIC/anon.
 REVOKE EXECUTE ON FUNCTION public.admin_set_order_apk_pin(uuid,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_set_order_apk_pin(uuid,text) TO authenticated, service_role;
