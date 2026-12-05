@@ -107,6 +107,54 @@ BEGIN
 END;
 $migration$;
 
+
+-- La RPC pública de stock solo revela disponibilidad y precio minorista.
+-- Conteos de vendidos/total y precio mayorista quedan para administradores/revendedores.
+CREATE OR REPLACE FUNCTION public.get_available_stock()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'extensions'
+AS $function$
+DECLARE
+  v_result jsonb;
+  v_is_admin boolean := public.is_admin();
+  v_is_reseller boolean := false;
+BEGIN
+  IF auth.uid() IS NOT NULL THEN
+    SELECT coalesce(c.es_revendedor, false) INTO v_is_reseller
+    FROM public.customers c WHERE c.id = auth.uid();
+  END IF;
+
+  SELECT jsonb_agg(jsonb_build_object(
+    'plataforma', sub.plataforma,
+    'tipo', sub.tipo,
+    'precio_usd', sub.precio_usd,
+    'precio_revendedor_usd', CASE WHEN v_is_admin OR v_is_reseller THEN sub.precio_revendedor_usd ELSE NULL END,
+    'disponibles', sub.disponibles,
+    'vendidos', CASE WHEN v_is_admin THEN sub.vendidos ELSE NULL END,
+    'total', CASE WHEN v_is_admin THEN sub.total ELSE NULL END
+  )) INTO v_result
+  FROM (
+    SELECT
+      coalesce(pr.nombre, m.plataforma, 'Servicio Digital') AS plataforma,
+      coalesce(pr.tipo, 'pantalla') AS tipo,
+      coalesce(pr.precio_usd, 0) AS precio_usd,
+      coalesce(pr.precio_revendedor_usd, 0) AS precio_revendedor_usd,
+      count(pi.id) FILTER (WHERE pi.estado = 'disponible') AS disponibles,
+      count(pi.id) FILTER (WHERE pi.estado = 'vendido') AS vendidos,
+      count(pi.id) AS total
+    FROM public.profiles_inventory pi
+    LEFT JOIN public.products pr ON pr.id = pi.product_id
+    LEFT JOIN public.mother_accounts m ON m.id = pi.mother_id
+    GROUP BY coalesce(pr.nombre, m.plataforma, 'Servicio Digital'), pr.tipo, pr.precio_usd, pr.precio_revendedor_usd
+    ORDER BY count(pi.id) FILTER (WHERE pi.estado = 'disponible') DESC, plataforma ASC
+  ) sub;
+
+  RETURN coalesce(v_result, '[]'::jsonb);
+END;
+$function$;
+
 -- La verificación BDV solo puede entregar datos de la orden al usuario propietario.
 -- Se modifica la definición existente conservando íntegra la lógica de conciliación.
 DO $migration$
