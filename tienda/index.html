@@ -7155,10 +7155,18 @@ function loginDlg(mode = 'login'){
           error = null;
         } else {
           try {
-            const { data: realEmail } = await sb.rpc('obtener_email_login', { p_telefono: cleanDigits });
-            if(realEmail && realEmail !== loginEmail && realEmail !== altEmail){
-              const retryReal = await sb.auth.signInWithPassword({ email: realEmail, password: pwVal });
-              if(!retryReal.error) error = null;
+            const loginRes = await fetch('/api/login-telefono', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ telefono: cleanDigits, password: pwVal })
+            });
+            const loginData = await loginRes.json();
+            if (loginRes.ok && loginData.access_token && loginData.refresh_token) {
+              const { error: sessionError } = await sb.auth.setSession({
+                access_token: loginData.access_token,
+                refresh_token: loginData.refresh_token
+              });
+              if (!sessionError) error = null;
             }
           } catch(e){}
         }
