@@ -28,7 +28,8 @@ async function notifyGregoryTelegram(text) {
 async function notifyCustomerTelegram(chatId, text) {
   if (!chatId) return;
   try {
-    const token = (await getSecret('telegram_token')) || RAMSES_BOT_TOKEN;
+    const token = (await getSecret('telegram_token')) || process.env.TELEGRAM_BOT_TOKEN;
+    if (!token) { console.error('TELEGRAM_BOT_TOKEN no configurado'); return; }
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
