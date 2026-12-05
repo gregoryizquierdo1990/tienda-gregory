@@ -129,4 +129,138 @@ BEGIN
 END;
 $migration$;
 
+
+-- Conciliación Binance para checkout: limita el match a la orden del usuario autenticado.
+-- La conciliación global permanece reservada a service_role.
+CREATE OR REPLACE FUNCTION public.conciliar_pedido_binance_checkout(
+  p_order_id uuid,
+  p_binance_order_id text,
+  p_transaction_id text,
+  p_monto_usdt numeric,
+  p_payer_name text DEFAULT NULL,
+  p_payer_id text DEFAULT NULL,
+  p_note text DEFAULT NULL,
+  p_raw jsonb DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $function$
+DECLARE
+  v_order public.orders;
+  v_pago public.binance_pagos_recibidos;
+  v_cust_nombre text := '';
+  v_cust_tel text := '';
+  v_cust_tg bigint := NULL;
+  v_cust_es_rev boolean := false;
+  v_prod_nombre text := '';
+  v_mother_correo text := '';
+  v_mother_clave text := '';
+  v_prof_nombre text := '';
+  v_prof_pin text := '';
+  v_clean_tx text := coalesce(trim(p_transaction_id), '');
+  v_clean_ord text := coalesce(trim(p_binance_order_id), '');
+  v_ref text;
+  v_match boolean := false;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Usuario no autenticado';
+  END IF;
+  IF p_order_id IS NULL OR v_clean_ord = '' OR p_monto_usdt IS NULL OR p_monto_usdt <= 0 THEN
+    RAISE EXCEPTION 'Datos de pago inválidos';
+  END IF;
+
+  SELECT * INTO v_order
+  FROM public.orders
+  WHERE id = p_order_id AND customer_id = auth.uid() AND estado = 'pendiente'
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'matched', false, 'reason', 'Orden no autorizada o no pendiente');
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.binance_pagos_recibidos
+    WHERE binance_order_id = v_clean_ord AND conciliado = true
+  ) THEN
+    RETURN jsonb_build_object('ok', true, 'matched', false, 'already_conciliated', true);
+  END IF;
+
+  v_ref := coalesce(v_order.referencia, '');
+  IF (length(v_clean_ord) >= 6 AND v_ref ILIKE '%' || v_clean_ord || '%')
+     OR (length(v_clean_tx) >= 6 AND v_ref ILIKE '%' || v_clean_tx || '%') THEN
+    v_match := true;
+  ELSIF abs(coalesce(v_order.total_usd, 0) - p_monto_usdt) <= 0.05 THEN
+    IF v_ref ILIKE '%binance%' OR v_ref ILIKE '%usdt%' OR v_ref ILIKE '%pay%'
+       OR (p_note IS NOT NULL AND p_note ILIKE '%' || substring(v_order.id::text from 1 for 8) || '%')
+       OR (p_payer_id IS NOT NULL AND p_payer_id <> '' AND v_ref ILIKE '%' || p_payer_id || '%') THEN
+      v_match := true;
+    END IF;
+  END IF;
+
+  IF NOT v_match THEN
+    INSERT INTO public.binance_pagos_recibidos (
+      binance_order_id, transaction_id, monto_usdt, currency, payer_name,
+      payer_binance_id, note, raw_data, conciliado
+    ) VALUES (
+      v_clean_ord, v_clean_tx, p_monto_usdt, 'USDT', p_payer_name,
+      p_payer_id, p_note, p_raw, false
+    )
+    ON CONFLICT (binance_order_id) DO NOTHING;
+
+    RETURN jsonb_build_object('ok', true, 'matched', false, 'buffered', true);
+  END IF;
+
+  PERFORM public._deliver(v_order.id);
+
+  UPDATE public.orders
+  SET conciliado_por = 'BINANCE_AUTOMATIZADO',
+      referencia = coalesce(v_ref || ' [Binance: ' || v_clean_ord || ']', v_clean_ord)
+  WHERE id = v_order.id;
+
+  INSERT INTO public.binance_pagos_recibidos (
+    binance_order_id, transaction_id, monto_usdt, currency, payer_name,
+    payer_binance_id, note, raw_data, conciliado, conciliado_at, order_id
+  ) VALUES (
+    v_clean_ord, v_clean_tx, p_monto_usdt, 'USDT', p_payer_name,
+    p_payer_id, p_note, p_raw, true, now(), v_order.id
+  )
+  ON CONFLICT (binance_order_id) DO UPDATE SET
+    conciliado = true, conciliado_at = now(), order_id = v_order.id, raw_data = p_raw;
+
+  SELECT c.nombre, c.telefono, c.telegram_chat_id, coalesce(c.es_revendedor, false)
+  INTO v_cust_nombre, v_cust_tel, v_cust_tg, v_cust_es_rev
+  FROM public.customers c WHERE c.id = v_order.customer_id;
+
+  SELECT pr.nombre INTO v_prod_nombre FROM public.products pr WHERE pr.id = v_order.product_id;
+
+  SELECT coalesce(m.correo, ''), coalesce(public.dec_text(m.clave), ''),
+         coalesce(prof.nombre_perfil, ''), coalesce(prof.pin, '')
+  INTO v_mother_correo, v_mother_clave, v_prof_nombre, v_prof_pin
+  FROM public.orders o
+  JOIN public.profiles_inventory prof ON prof.id = o.profile_id
+  LEFT JOIN public.mother_accounts m ON m.id = prof.mother_id
+  WHERE o.id = v_order.id;
+
+  RETURN jsonb_build_object(
+    'ok', true, 'matched', true, 'order_id', v_order.id,
+    'banco', 'Binance Pay (USDT)', 'cliente', coalesce(v_cust_nombre, 'Cliente'),
+    'telefono', coalesce(v_cust_tel, ''), 'telegram_chat_id', v_cust_tg,
+    'es_revendedor', v_cust_es_rev,
+    'cliente_rol', CASE WHEN v_cust_es_rev THEN 'Revendedor Oficial' ELSE 'Cliente Final' END,
+    'producto', coalesce(v_prod_nombre, 'Servicio Digital'),
+    'total_usd', v_order.total_usd, 'monto_usdt', p_monto_usdt,
+    'binance_order_id', v_clean_ord, 'transaction_id', v_clean_tx,
+    'payer_name', coalesce(p_payer_name, ''), 'payer_binance_id', coalesce(p_payer_id, ''),
+    'correo_cuenta', v_mother_correo, 'clave_cuenta', v_mother_clave,
+    'nombre_perfil', v_prof_nombre, 'pin_perfil', v_prof_pin
+  );
+END;
+$function$;
+
+REVOKE EXECUTE ON FUNCTION public.conciliar_pedido_binance_checkout(uuid,text,text,numeric,text,text,text,jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.conciliar_pedido_binance_checkout(uuid,text,text,numeric,text,text,text,jsonb) TO authenticated, service_role;
+
+
 COMMIT;
