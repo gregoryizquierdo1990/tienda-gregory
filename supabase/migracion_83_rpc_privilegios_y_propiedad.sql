@@ -82,23 +82,6 @@ REVOKE EXECUTE ON FUNCTION public.get_mother_accounts_expiry_report(date) FROM P
 GRANT EXECUTE ON FUNCTION public.get_mother_accounts_expiry_report(date) TO authenticated, service_role;
 
 
--- La RPC pública stock() debe ser de solo lectura. Hoy ejecuta release_expired(),
--- que muta órdenes e inventario cuando cualquier visitante consulta el catálogo.
-DO $migration$
-DECLARE
-  v_def text;
-  v_old text := '  PERFORM release_expired();';
-BEGIN
-  SELECT pg_get_functiondef('public.stock()'::regprocedure) INTO v_def;
-  IF position(v_old in v_def) = 0 THEN
-    RAISE EXCEPTION 'No se pudo retirar el efecto lateral de stock(); definición inesperada';
-  END IF;
-  v_def := replace(v_def, v_old, '');
-  EXECUTE v_def;
-  ALTER FUNCTION public.stock() SET search_path = public;
-END;
-$migration$;
-
 -- La verificación BDV solo puede entregar datos de la orden al usuario propietario.
 -- Se modifica la definición existente conservando íntegra la lógica de conciliación.
 DO $migration$
