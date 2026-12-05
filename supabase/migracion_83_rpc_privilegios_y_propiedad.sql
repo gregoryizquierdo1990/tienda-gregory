@@ -99,6 +99,7 @@ BEGIN
   END IF;
   v_def := replace(v_def, v_old, v_new);
   EXECUTE v_def;
+  ALTER FUNCTION public.verificar_orden_bdv_buffer(uuid) SET search_path = public, extensions;
 END;
 $migration$;
 
