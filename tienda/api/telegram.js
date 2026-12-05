@@ -4,7 +4,7 @@ import { sbRest, getSecret, U, K, formatearFecha } from './_lib.js';
 import { askGemini } from './_gemini.js';
 
 const GREETING_BASE = 'Hola Mi nombre es Ramses Asistente y Orquestador de Emprendimiento Gregory Izquierdo, ¿en qué puedo ayudarte?';
-const RAMSES_DEFAULT_TOKEN = '9010437688:AAGJ6VaBNo_vls_zdgw4QA-Ol6Tce6D3mQY';
+
 
 // Teclado interactivo exclusivo para Gregory (Dueño & Administrador General)
 const ADMIN_KEYBOARD = [
@@ -134,9 +134,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(200).send('ok');
 
   const sec = await getSecret('telegram_webhook_secret');
-  if (sec && req.headers['x-telegram-bot-api-secret-token'] !== sec) {
-    return res.status(401).end();
-  }
+  if (!sec) return res.status(503).json({ error: 'Webhook de Telegram no configurado' });
+  if (req.headers['x-telegram-bot-api-secret-token'] !== sec) return res.status(401).end();
 
   const isCallback = !!req.body?.callback_query;
   const cb = req.body?.callback_query;
@@ -149,7 +148,8 @@ export default async function handler(req, res) {
   const rawText = (cb ? (cb.data || '') : (msg.text || '')).trim();
   const lowerText = rawText.toLowerCase();
 
-  const token = (await getSecret('telegram_token')) || RAMSES_DEFAULT_TOKEN;
+  const token = (await getSecret('telegram_token')) || process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return res.status(503).json({ error: 'Bot de Telegram no configurado' });
 
   if (isCallback && cb?.id) {
     await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
