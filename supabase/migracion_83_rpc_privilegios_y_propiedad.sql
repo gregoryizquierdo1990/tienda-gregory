@@ -135,13 +135,18 @@ $migration$;
 DO $migration$
 DECLARE
   v_def text;
-  v_old text := '  v_clean_tx := coalesce(trim(p_transaction_id), '''');';
+  v_old_decl text := '  v_clean_ord text;';
+  v_old_assign text := '  v_clean_tx := coalesce(trim(p_transaction_id), '''');';
+  v_old_loop text := '  -- 2. Buscar si existe una orden pendiente que coincida';
 BEGIN
   SELECT pg_get_functiondef('public.conciliar_pedido_binance(text,text,numeric,text,text,text,jsonb)'::regprocedure) INTO v_def;
-  IF position(v_old in v_def) = 0 THEN
-    RAISE EXCEPTION 'No se pudo fijar el bloqueo idempotente en conciliar_pedido_binance; definición inesperada';
+  IF position(v_old_decl in v_def) = 0 OR position(v_old_assign in v_def) = 0 OR position(v_old_loop in v_def) = 0 THEN
+    RAISE EXCEPTION 'No se pudo proteger la conciliación Binance global; definición inesperada';
   END IF;
-  v_def := replace(v_def, v_old, v_old || E'\n  PERFORM pg_advisory_xact_lock(hashtext(v_clean_ord));');
+
+  v_def := replace(v_def, v_old_decl, v_old_decl || E'\n  v_candidate_count integer := 0;');
+  v_def := replace(v_def, v_old_assign, v_old_assign || E'\n  PERFORM pg_advisory_xact_lock(hashtext(v_clean_ord));\n  SELECT count(*) INTO v_candidate_count\n  FROM public.orders o\n  WHERE o.estado = ''pendiente''\n    AND o.created_at >= (now() - interval ''48 hours'')\n    AND (\n      (length(v_clean_ord) >= 6 AND coalesce(o.referencia, '''') ILIKE ''%'' || v_clean_ord || ''%'')\n      OR (length(v_clean_tx) >= 6 AND coalesce(o.referencia, '''') ILIKE ''%'' || v_clean_tx || ''%'')\n      OR (abs(coalesce(o.total_usd, 0) - p_monto_usdt) <= 0.05 AND (\n        coalesce(o.referencia, '''') ILIKE ''%binance%'' OR coalesce(o.referencia, '''') ILIKE ''%usdt%'' OR coalesce(o.referencia, '''') ILIKE ''%pay%''\n        OR (p_note IS NOT NULL AND p_note ILIKE ''%'' || substring(o.id::text from 1 for 8) || ''%'')\n        OR (p_payer_id IS NOT NULL AND p_payer_id <> '''' AND coalesce(o.referencia, '''') ILIKE ''%'' || p_payer_id || ''%'')\n      ))\n    );');
+  v_def := replace(v_def, v_old_loop, E'  IF v_candidate_count > 1 THEN\n    INSERT INTO public.binance_pagos_recibidos (binance_order_id, transaction_id, monto_usdt, currency, payer_name, payer_binance_id, note, raw_data, conciliado)\n    VALUES (v_clean_ord, v_clean_tx, p_monto_usdt, ''USDT'', p_payer_name, p_payer_id, p_note, p_raw, false)\n    ON CONFLICT (binance_order_id) DO NOTHING;\n    RETURN jsonb_build_object(''ok'', true, ''matched'', false, ''buffered'', true, ''ambiguous'', true);\n  END IF;\n\n' || v_old_loop);
   EXECUTE v_def;
   ALTER FUNCTION public.conciliar_pedido_binance(text,text,numeric,text,text,text,jsonb) SET search_path = public, extensions;
 END;
@@ -180,6 +185,7 @@ DECLARE
   v_clean_tx text := coalesce(trim(p_transaction_id), '');
   v_clean_ord text := coalesce(trim(p_binance_order_id), '');
   v_ref text;
+  v_candidate_count integer := 0;
   v_match boolean := false;
 BEGIN
   IF auth.uid() IS NULL THEN
@@ -193,6 +199,7 @@ BEGIN
   SELECT * INTO v_order
   FROM public.orders
   WHERE id = p_order_id AND customer_id = auth.uid() AND estado = 'pendiente'
+    AND created_at >= (now() - interval '48 hours')
   FOR UPDATE;
 
   IF NOT FOUND THEN
@@ -207,7 +214,23 @@ BEGIN
   END IF;
 
   v_ref := coalesce(v_order.referencia, '');
-  IF (length(v_clean_ord) >= 6 AND v_ref ILIKE '%' || v_clean_ord || '%')
+  SELECT count(*) INTO v_candidate_count
+  FROM public.orders o
+  WHERE o.estado = 'pendiente'
+    AND o.created_at >= (now() - interval '48 hours')
+    AND (
+      (length(v_clean_ord) >= 6 AND coalesce(o.referencia, '') ILIKE '%' || v_clean_ord || '%')
+      OR (length(v_clean_tx) >= 6 AND coalesce(o.referencia, '') ILIKE '%' || v_clean_tx || '%')
+      OR (abs(coalesce(o.total_usd, 0) - p_monto_usdt) <= 0.05 AND (
+        coalesce(o.referencia, '') ILIKE '%binance%' OR coalesce(o.referencia, '') ILIKE '%usdt%' OR coalesce(o.referencia, '') ILIKE '%pay%'
+        OR (p_note IS NOT NULL AND p_note ILIKE '%' || substring(o.id::text from 1 for 8) || '%')
+        OR (p_payer_id IS NOT NULL AND p_payer_id <> '' AND coalesce(o.referencia, '') ILIKE '%' || p_payer_id || '%')
+      ))
+    );
+
+  IF v_candidate_count > 1 THEN
+    v_match := false;
+  ELSIF (length(v_clean_ord) >= 6 AND v_ref ILIKE '%' || v_clean_ord || '%')
      OR (length(v_clean_tx) >= 6 AND v_ref ILIKE '%' || v_clean_tx || '%') THEN
     v_match := true;
   ELSIF abs(coalesce(v_order.total_usd, 0) - p_monto_usdt) <= 0.05 THEN
