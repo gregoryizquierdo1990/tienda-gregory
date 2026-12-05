@@ -1799,9 +1799,12 @@ const EXTRA = {
         const origHtml = btnSyncBinance.innerHTML;
         btnSyncBinance.innerHTML = '⏳ Conectando con Binance...';
         try {
+          const { data: sessionData } = await sb.auth.getSession();
+          const accessToken = sessionData?.session?.access_token;
+          if (!accessToken) throw new Error('Sesión de administrador no disponible.');
           const res = await fetch('/api/conciliar-binance', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
             body: JSON.stringify({ action: 'sync' })
           });
           const data = await res.json();
