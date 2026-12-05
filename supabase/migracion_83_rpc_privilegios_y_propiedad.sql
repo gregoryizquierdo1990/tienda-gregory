@@ -87,7 +87,7 @@ GRANT EXECUTE ON FUNCTION public.get_mother_accounts_expiry_report(date) TO auth
 DO $migration$
 DECLARE
   v_def text;
-  v_old text := '  PERFORM public.release_expired();';
+  v_old text := '  PERFORM release_expired();';
 BEGIN
   SELECT pg_get_functiondef('public.stock()'::regprocedure) INTO v_def;
   IF position(v_old in v_def) = 0 THEN
