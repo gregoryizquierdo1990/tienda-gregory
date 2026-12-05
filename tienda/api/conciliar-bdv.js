@@ -9,13 +9,13 @@
 // ==============================================================================================
 import { U, K, sbRest, getSecret } from './_lib.js';
 
-const RAMSES_BOT_TOKEN = '9010437688:AAGJ6VaBNo_vls_zdgw4QA-Ol6Tce6D3mQY';
 const GREGORY_CHAT_ID = '1252102820';
 
 // Bot Julián: Notifica a Gregory en su chat personal
 async function notifyGregoryTelegram(text) {
   try {
-    const token = await getSecret('telegram_bdv_bot_token') || RAMSES_BOT_TOKEN;
+    const token = (await getSecret('telegram_bdv_bot_token')) || process.env.TELEGRAM_BDV_BOT_TOKEN;
+    if (!token) { console.error('TELEGRAM_BDV_BOT_TOKEN no configurado'); return; }
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -34,7 +34,8 @@ async function notifyGregoryTelegram(text) {
 async function notifyCustomerTelegram(chatId, text) {
   if (!chatId) return;
   try {
-    const token = await getSecret('telegram_token') || RAMSES_BOT_TOKEN;
+    const token = (await getSecret('telegram_token')) || process.env.TELEGRAM_BOT_TOKEN;
+    if (!token) { console.error('TELEGRAM_BOT_TOKEN no configurado'); return; }
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
