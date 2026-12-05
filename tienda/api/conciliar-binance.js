@@ -1,7 +1,7 @@
 // Endpoint Serverless: Auto-Conciliación de Pagos con Binance Pay (USDT)
 // ==============================================================================
 import crypto from 'node:crypto';
-import { U, K, sbRest, getSecret } from './_lib.js';
+import { U, K, sbRest, getSecret, requireUser, requireAdmin } from './_lib.js';
 
 const GREGORY_CHAT_ID = '1252102820';
 
@@ -156,17 +156,47 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
 
   try {
+    const body = req.body || {};
+    const specificOrderId = body.order_id || req.query?.order_id;
+
+    // La sincronización global de transacciones es exclusiva del administrador.
+    if (body.action === 'sync') {
+      const admin = await requireAdmin(req, res);
+      if (!admin) return;
+    } else if (specificOrderId) {
+      // El checkout solo puede consultar el buffer de su propia orden; no dispara una
+      // sincronización global ni puede provocar conciliaciones de pedidos ajenos.
+      const session = await requireUser(req, res);
+      if (!session) return;
+      const orderId = String(specificOrderId);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)) {
+        return res.status(400).json({ error: 'Orden inválida' });
+      }
+      const owned = await sbRest(`orders?id=eq.${encodeURIComponent(orderId)}&select=id,customer_id&limit=1`);
+      if (!owned?.length || owned[0].customer_id !== session.user.id) {
+        return res.status(404).json({ error: 'Orden no encontrada' });
+      }
+      const bufResult = await sbRest('rpc/verificar_orden_binance_buffer', {
+        method: 'POST',
+        body: JSON.stringify({ p_order_id: orderId })
+      });
+      if (bufResult?.matched) {
+        await sendBinanceDeliveryReceipt(bufResult);
+        return res.status(200).json({ ok: true, matched: true, action: 'delivered', data: bufResult });
+      }
+      return res.status(200).json({ ok: true, matched: false, data: bufResult || null });
+    } else {
+      return res.status(400).json({ error: 'Acción no válida' });
+    }
+
     const apiKey = (await getSecret('binance_api_key')) || process.env.BINANCE_API_KEY;
     const secretKey = (await getSecret('binance_secret_key')) || process.env.BINANCE_SECRET_KEY;
-
     if (!apiKey || !secretKey) {
       return res.status(500).json({ error: 'Credenciales de Binance Pay no configuradas en secrets' });
     }
-
-    const body = req.body || {};
-    const specificOrderId = body.order_id || req.query?.order_id;
 
     // 1. Obtener transacciones de Binance Pay
     let txList = [];
