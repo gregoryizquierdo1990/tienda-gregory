@@ -38,7 +38,7 @@ DECLARE
   p record;
   v_profiles jsonb;
 BEGIN
-  IF NOT public.is_admin() THEN
+  IF auth.role() <> 'service_role' AND NOT public.is_admin() THEN
     RAISE EXCEPTION 'No autorizado';
   END IF;
 
