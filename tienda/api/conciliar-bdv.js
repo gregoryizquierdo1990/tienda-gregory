@@ -7,7 +7,7 @@
 //    - Meramente administrativo, exclusivo para Gregory.
 //    - Recibe las notificaciones de Pago Móvil desde MacroDroid y le reporta solo a Gregory.
 // ==============================================================================================
-import { U, K, sbRest, getSecret } from './_lib.js';
+import { U, K, sbRest, getSecret, requireUser } from './_lib.js';
 
 const GREGORY_CHAT_ID = '1252102820';
 
@@ -316,24 +316,34 @@ export default async function handler(req, res) {
   try {
     const body = req.body || {};
 
-    // 0. ACCIÓN ESPECIAL: Notificar coincidencia liberada desde el buffer en la tienda
-    if (body.action === 'notify_buffer_match' && body.data) {
-      await sendDeliveryReceipt(
-        body.data,
-        body.data.monto_bs,
-        body.data.banco || 'BDV',
-        body.data.referencia,
-        body.data.telefono,
-        null
-      );
-      return res.status(200).json({ ok: true, message: 'Comprobante de conciliación despachado con éxito.' });
+    // La tienda solo puede solicitar la verificación de su propia orden.
+    // El backend obtiene el resultado confiable; nunca acepta credenciales desde body.data.
+    if (body.action === 'notify_buffer_match') {
+      const session = await requireUser(req, res);
+      if (!session) return;
+      const orderId = String(body.order_id || '');
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)) {
+        return res.status(400).json({ error: 'Orden inválida' });
+      }
+      const owned = await sbRest(`orders?id=eq.${encodeURIComponent(orderId)}&select=id,customer_id&limit=1`);
+      if (!owned?.length || owned[0].customer_id !== session.user.id) {
+        return res.status(404).json({ error: 'Orden no encontrada' });
+      }
+      const match = await sbRest('rpc/verificar_orden_bdv_buffer', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.token}` },
+        body: JSON.stringify({ p_order_id: orderId })
+      });
+      if (!match?.matched) return res.status(200).json({ ok: true, matched: false, result: match || null });
+      await sendDeliveryReceipt(match, match.monto_bs, match.banco || 'BDV', match.referencia, match.telefono, null);
+      return res.status(200).json({ ok: true, matched: true, message: 'Comprobante de conciliación despachado.' });
     }
 
     // ACCIÓN ADMINISTRATIVA: Liberar perfiles específicos solicitados por Gregory
     if (body.action === 'liberar_perfiles_especificos') {
       const incomingToken = body.secret_token || body.token || (req.headers.authorization || '').replace('Bearer ', '').trim() || req.query?.secret_token;
-      const expectedSecret = await getSecret('bdv_webhook_secret') || 'gregory_bdv_secure_2026';
-      if (incomingToken !== expectedSecret) {
+      const expectedSecret = await getSecret('bdv_webhook_secret');
+      if (!expectedSecret || incomingToken !== expectedSecret) {
         return res.status(403).json({ error: 'Acceso no autorizado' });
       }
 
@@ -443,8 +453,8 @@ export default async function handler(req, res) {
     // ACCIÓN ADMINISTRATIVA: Restaurar Perfil 1 de Paramount (Gepeto) que no debía liberarse
     if (body.action === 'restaurar_perfil_gepeto_1') {
       const incomingToken = body.secret_token || body.token || (req.headers.authorization || '').replace('Bearer ', '').trim() || req.query?.secret_token;
-      const expectedSecret = await getSecret('bdv_webhook_secret') || 'gregory_bdv_secure_2026';
-      if (incomingToken !== expectedSecret) {
+      const expectedSecret = await getSecret('bdv_webhook_secret');
+      if (!expectedSecret || incomingToken !== expectedSecret) {
         return res.status(403).json({ error: 'Acceso no autorizado' });
       }
 
@@ -516,8 +526,8 @@ export default async function handler(req, res) {
     // ACCIÓN ADMINISTRATIVA: Verificar renovación de Armando / Nelson Bustamante
     if (body.action === 'verificar_armando_nelson') {
       const incomingToken = body.secret_token || body.token || (req.headers.authorization || '').replace('Bearer ', '').trim() || req.query?.secret_token;
-      const expectedSecret = await getSecret('bdv_webhook_secret') || 'gregory_bdv_secure_2026';
-      if (incomingToken !== expectedSecret) {
+      const expectedSecret = await getSecret('bdv_webhook_secret');
+      if (!expectedSecret || incomingToken !== expectedSecret) {
         return res.status(403).json({ error: 'Acceso no autorizado' });
       }
 
@@ -558,10 +568,16 @@ export default async function handler(req, res) {
     const incomingToken = body.secret_token || body.token || (req.headers.authorization || '').replace('Bearer ', '').trim() || req.query?.secret_token;
     const isTelegramWebhook = !!(body.update_id || body.message);
 
-    if (expectedSecret && !isTelegramWebhook) {
+    if (!isTelegramWebhook) {
+      if (!expectedSecret) return res.status(503).json({ error: 'Webhook no configurado: falta bdv_webhook_secret' });
       if (incomingToken !== expectedSecret) {
         return res.status(403).json({ error: 'Acceso no autorizado: secret_token inválido' });
       }
+    } else {
+      const telegramSecret = (await getSecret('telegram_webhook_secret')) || process.env.TELEGRAM_WEBHOOK_SECRET;
+      const incomingTelegramSecret = req.headers['x-telegram-bot-api-secret-token'];
+      if (!telegramSecret) return res.status(503).json({ error: 'Webhook de Telegram no configurado' });
+      if (incomingTelegramSecret !== telegramSecret) return res.status(403).json({ error: 'Webhook de Telegram no autorizado' });
     }
 
     let ref = body.referenciaBanco || body.referencia || body.ref || null;
