@@ -29,7 +29,7 @@ CREATE POLICY "franchise_wallet_admin_all" ON public.franchise_wallet_ledger
   WITH CHECK (is_admin());
 
 -- La tabla base contiene datos personales, contratos, KYC y notas internas.
--- La consulta publica debe usar exclusivamente la vista public_franchises.
+-- Solo los administradores autenticados pueden consultar/modificar la tabla base.
 DROP POLICY IF EXISTS "franchises_admin_full" ON public.franchises;
 DROP POLICY IF EXISTS "franchises_public_select" ON public.franchises;
 DROP POLICY IF EXISTS "franchises_admin" ON public.franchises;
@@ -38,7 +38,17 @@ CREATE POLICY "franchises_admin" ON public.franchises
   USING (is_admin())
   WITH CHECK (is_admin());
 
--- Reforzar que la vista publica (si existe) solo exponga los campos publicos
--- esperados por la tienda. No se concede SELECT anon sobre la tabla base.
 REVOKE SELECT ON TABLE public.franchises FROM anon, PUBLIC;
 GRANT SELECT ON TABLE public.franchises TO authenticated;
+
+-- La tienda necesita una ficha pública mínima. La vista se ejecuta con el
+-- propietario (postgres), pero solo proyecta campos no sensibles. Así se evita
+-- conceder SELECT anon sobre la tabla base o exponer teléfono/correo del titular.
+CREATE OR REPLACE VIEW public.public_franchises
+WITH (security_barrier = true, security_invoker = false)
+AS
+SELECT id, subdominio, nombre_comercial, logo_url, color_primario, estado
+FROM public.franchises;
+
+REVOKE ALL ON TABLE public.public_franchises FROM PUBLIC;
+GRANT SELECT ON TABLE public.public_franchises TO anon, authenticated;
