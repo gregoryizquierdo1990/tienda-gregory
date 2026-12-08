@@ -4406,6 +4406,13 @@ async function buyDlg(id){
     }
   }
 
+  // Línea de Crédito para Revendedores Autorizados
+  const isResellerWithCredit = !isSoloBinance && isReseller && !isCentralOnly && S.me?.credito_activo === true && Number(S.me?.limite_credito || 0) > 0;
+  const usedResellerCredit = (myDebts || []).reduce((acc, cur) => acc + Number(cur.monto_usd || 0), 0);
+  const creditLimit = Number(S.me?.limite_credito || 0);
+  const availCredit = Math.max(0, creditLimit - usedResellerCredit);
+  const canBuyOnCredit = isResellerWithCredit && availCredit >= totalOriginal;
+
   const maxZeny = Math.min(availZeny, totalOriginal);
   // Regla automática: si el cliente o revendedor tiene saldo Zeny suficiente para cubrir el total (precio correcto), aplicar por defecto
   let appliedZeny = (availZeny >= totalOriginal) ? totalOriginal : 0;
