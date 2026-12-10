@@ -223,10 +223,10 @@ export default async function handler(req, res) {
       const note = tx.note || '';
 
       if (checkoutSession) {
-        const rpcRes = await sbRest('rpc/conciliar_pedido_binance_checkout', {
+        const rpcRes = await sbRest('rpc/conciliar_pedido_binance_servidor', {
           method: 'POST',
-          headers: { Authorization: `Bearer ${checkoutSession.token}` },
           body: JSON.stringify({
+            p_customer_id: checkoutSession.user.id,
             p_order_id: checkoutOrderId,
             p_binance_order_id: binanceOrderId,
             p_transaction_id: transactionId,

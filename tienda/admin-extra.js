@@ -402,6 +402,7 @@ async function refundDlg(id, total, done) {
 
       // 1. Intentar llamar a registrar_devolucion_avanzada si la migración 32 está activa
       let success = false;
+      let advTipo = null, advDeuda = 0;
       try {
         const { data: advRes, error: advErr } = await sb.rpc('registrar_devolucion_avanzada', {
           p_order_id: targetOrderId,
@@ -414,8 +415,11 @@ async function refundDlg(id, total, done) {
           p_diferencia_usd: difUsd
         });
         if (advErr) throw advErr;
+        advTipo = advRes?.tipo || null;
+        advDeuda = Number(advRes?.deuda_anulada_usd || 0);
         success = true;
       } catch (errAdv) {
+        if (errAdv?.code && errAdv.code !== 'PGRST202') throw errAdv; // solo se usa el respaldo si la función no existe
         console.warn('Fallback a refund_order:', errAdv.message);
         // Fallback a refund_order estándar
         const legacyDest = rawDest === 'zeny' ? 'zeny' : 'externo';
@@ -437,6 +441,9 @@ async function refundDlg(id, total, done) {
 
       dlg.close();
       done && done();
+      if (advTipo === 'cancelacion_credito') {
+        return `✅ Venta a crédito cancelada: se anuló una deuda de $${advDeuda.toFixed(2)} USD. No se movió dinero (no se había cobrado).`;
+      }
       return `✅ Devolución de $${montoVal.toFixed(2)} USD registrada con éxito (${destLabel}).`;
     });
   };
@@ -1870,6 +1877,7 @@ const EXTRA = {
         try {
           const { error: rpcErr } = await sb.rpc('deliver_order', { p_order: ordId });
           if (rpcErr) {
+            if (!confirm('No se pudo asignar la entrega automática: ' + rpcErr.message + '\n\n¿Marcar como entregado manualmente de todas formas? (no se asignará inventario)')) throw rpcErr;
             const { error: updErr } = await sb.from('orders').update({
               estado: 'entregado',
               pagado_at: new Date().toISOString(),
@@ -1902,38 +1910,13 @@ const EXTRA = {
         btn.disabled = true;
         btn.textContent = '⏳...';
 
-        const fVence = new Date(Date.now() + Number(dias) * 86400000).toISOString().slice(0, 10);
-
         try {
-          const { error: rpcErr } = await sb.rpc('deliver_order', { p_order: ordId });
-          if (rpcErr) {
-            await sb.from('orders').update({
-              estado: 'entregado',
-              pagado_at: new Date().toISOString()
-            }).eq('id', ordId);
-          }
-
-          await sb.from('orders').update({
-            referencia: `[CRÉDITO] Vence ${fVence} ($${tot.toFixed(2)} USD)`
-          }).eq('id', ordId);
-
-          const bcv = Number(S.rate || 1);
-          try {
-            await sb.from('installments').insert({
-              order_id: ordId,
-              customer_id: ordList.find(o => o.id === ordId)?.customer_id,
-              numero_cuota: 1,
-              total_cuotas: 1,
-              monto_usd: tot,
-              monto_bs: Number((tot * bcv).toFixed(2)),
-              tasa_bs: bcv,
-              fecha_vencimiento: fVence,
-              estado: 'pendiente',
-              referencia: `[CRÉDITO] ${nom} - ${prod} ($${tot.toFixed(2)} USD)`
-            });
-          } catch(eInst) {
-            console.warn('Installment insert warning:', eInst);
-          }
+          const { error: credErr } = await sb.rpc('deliver_order_credit', {
+            p_order: ordId,
+            p_dias: Math.max(1, Math.round(Number(dias))),
+            p_reseller_id: null
+          });
+          if (credErr) throw credErr;
 
           toast(`✅ Pedido entregado a CRÉDITO a ${nom} por ${dias} días.`);
           render(true);
@@ -1953,9 +1936,7 @@ const EXTRA = {
         btn.disabled = true;
         try {
           const { error } = await sb.rpc('reject_order', { p_order: ordId });
-          if (error) {
-            await sb.from('orders').update({ estado: 'rechazado' }).eq('id', ordId);
-          }
+          if (error) throw error;
           toast('Pedido rechazado y stock restaurado.');
           render(true);
         } catch(err) {
