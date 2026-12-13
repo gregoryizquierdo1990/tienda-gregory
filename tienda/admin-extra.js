@@ -3710,6 +3710,19 @@ ${isNoRenewAction ? '🚫 Confirmar No Renovará y Liberar' : '🔓 Liberar y Po
             newPin = '';
           }
 
+          const gcalEventIds = [];
+          try {
+            const { data: linkedOrders } = await sb.from('orders')
+              .select('gcal_event_id')
+              .eq('profile_id', profId)
+              .not('gcal_event_id', 'is', null);
+            (linkedOrders || []).forEach(o => {
+              if (o.gcal_event_id && !gcalEventIds.includes(o.gcal_event_id)) gcalEventIds.push(o.gcal_event_id);
+            });
+          } catch(eGcalLookup) {
+            console.warn('No se pudieron consultar eventos vinculados:', eGcalLookup);
+          }
+
           try {
             let rpcOk = false;
             let lastErr = null;
@@ -3765,6 +3778,17 @@ ${isNoRenewAction ? '🚫 Confirmar No Renovará y Liberar' : '🔓 Liberar y Po
                 await Promise.race([ordPromise, ordTimeout]);
               } catch(eOrd) {
                 console.warn('Orders cleanup notice:', eOrd);
+              }
+            }
+
+            if (gcalEventIds.length && typeof GCal !== 'undefined' && GCal.isConnected()) {
+              for (const evId of gcalEventIds) {
+                try {
+                  await GCal.deleteEvent(evId);
+                  await sb.from('orders').update({ gcal_event_id: null }).eq('gcal_event_id', evId);
+                } catch(eDeleteEvent) {
+                  console.warn('No se pudo eliminar evento de Google Calendar:', evId, eDeleteEvent);
+                }
               }
             }
 
