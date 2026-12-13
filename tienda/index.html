@@ -10891,7 +10891,7 @@ async function admin(t, opts = {}){
   const refreshBtn = `<button class="g" id="btnAdminQuickRefresh" type="button" style="padding:6px 12px;font-size:.75rem;border-radius:10px;display:inline-flex;align-items:center;gap:4px" title="Refrescar datos (limpiar caché)">🔄 <span>Refrescar</span></button>`;
 
   // SI YA ESTÁ RENDERIZADO Y VIGENTE: RETORNO INMEDIATO EN 0 MILISEGUNDOS
-  if(isAlreadyRendered && isFresh && !opts.forceRefresh){
+  if(isAlreadyRendered && isFresh && !opts.forceRefresh && !(TABLES[t] && !NOADD.includes(t))){
     if(mainHead){
       mainHead.innerHTML = `
         ${demoBannerHtml}
