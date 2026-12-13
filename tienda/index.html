@@ -9868,7 +9868,7 @@ const FK={product_id:['products','nombre'],mother_id:['mother_accounts','correo'
 const ENUM={'products.tipo':['pantalla','cuenta_completa','servicio','gaming','recarga_telefonica'],'orders.estado':['pendiente','pagado','entregado','rechazado','vencido','cancelado','reembolsado'],'orders.estado_recarga':['pendiente','recargado','fallido'],'installments.estado':['pendiente','en_revision','pagada','vencida'],'zeny_ledger.estado':['pendiente','aprobado','rechazado'],'zeny_ledger.tipo':['recarga','compra','ajuste','reembolso'],'profiles_inventory.estado':['disponible','reservado','vendido','suspendido'],'incidents.estado':['abierta','en_proceso','resuelta'],'expenses.categoria':['Cuentas Madre & Proveedores','Comisiones & Pasarelas (Binance, BNC)','Herramientas & Software (VPS, Dominio, Hosting)','Publicidad & Marketing','Soporte & Reembolsos','Servicios Básicos & Internet','Otro Gasto Operativo'],'purchases.estado_pago':['pagado','pendiente','vencido'],'banners.tipo':['carrusel','popup','barra_superior'],'banners.destinatario':['todos','clientes','revendedores'],'banners.popup_frecuencia':['una_vez_dia','una_vez_sesion','siempre']};
 const BOOL=['activo','activa','enabled','permite_cuotas','es_exclusivo_central','es_credito'], READONLY={customers:['zeny_balance']};
 const NOADD=['transfers'];
-const acts=(t,r)=>t==='banners'?`<button class="g" data-preview-banner="${r.id}" style="color:#00f5a0;border-color:rgba(0,245,160,.4);font-weight:700">👁️ Previsualizar</button>`:t==='orders'?`${r.estado==='pendiente'?`<button data-ok="${r.id}" data-tot="${r.total_usd}" data-z="${r.zeny_aplicado||0}">Conciliar y entregar</button><button class="g" data-cred="${r.id}" data-tot="${r.total_usd}" data-nom="${esc(r.customers?.nombre||r.customers?.email||'Cliente')}" data-tel="${esc(r.customers?.telefono||'')}" data-prod="${esc(r.products?.nombre||'Servicio')}">💳 Entregar a Crédito</button><button class="g" data-rej="${r.id}">Rechazar</button>`:''}${r.customers?.telefono?`<button class="g" data-wa-cust-order="${r.id}" data-tel="${esc(r.customers?.telefono||'')}" data-nom="${esc(r.customers?.nombre||'Cliente')}" data-prod="${esc(r.products?.nombre||'Servicio')}" style="padding:4px 8px;font-size:.72rem;color:#25d366;border-color:rgba(37,211,102,.35);font-weight:700" title="Contactar cliente por WhatsApp">📲 WA</button>`:''}${r.estado==='entregado'?`<button class="g" data-tr="${r.id}" style="padding:4px 8px;font-size:.72rem">🔀 Trasladar</button>`:''}${['pagado','entregado'].includes(r.estado)?`<button class="g" data-ref="${r.id}" data-tot="${r.total_usd}" style="padding:4px 8px;font-size:.72rem">Devolver</button>`:''}`:t==='purchases'?`${r.es_credito&&r.estado_pago==='pendiente'?`<button class="g" data-pay-purchase="${r.id}" data-prov="${esc(r.proveedor||'Proveedor')}" data-usdt="${r.monto_usdt||r.monto_usd||0}" data-vence="${r.fecha_limite_pago||''}">💳 Pagar Deuda</button>`:''}`:t==='installments'?`${['pendiente','en_revision'].includes(r.estado)?`<button data-ok-inst="${r.id}">Aprobar cuota</button>`:''}${r.estado!=='pagada'?`<button class="g" data-wa-rem="${r.id}" data-tel="${esc(r.customers?.telefono||'')}" data-nom="${esc(r.customers?.nombre||r.customers?.email||'Cliente')}" data-prod="${esc(r.orders?.products?.nombre||'Servicio')}" data-m="${r.monto_usd}" data-f="${r.fecha_vencimiento}" data-c="${r.numero_cuota}" data-tc="${r.total_cuotas||2}">💬 Cobrar WA</button>`:''}`:t==='mother_accounts'?`${r.activa===false?'<span class="pill" style="font-size:.68rem;background:rgba(239,68,68,.2);color:#f87171;border-color:rgba(239,68,68,.4);font-weight:800;margin-right:4px">🔴 PAUSADA</span>':'<span class="pill" style="font-size:.68rem;background:rgba(0,245,160,.15);color:#00f5a0;border-color:rgba(0,245,160,.3);font-weight:800;margin-right:4px">🟢 ACTIVA</span>'}<button class="g" data-toggle-mother-activa="${r.id}" data-activa="${r.activa!==false?'1':'0'}" style="padding:4px 8px;font-size:.73rem;color:${r.activa===false?'#00f5a0':'#f87171'};border-color:${r.activa===false?'rgba(0,245,160,.4)':'rgba(239,68,68,.4)'};font-weight:700" title="Activar o desactivar cuenta madre">${r.activa===false?'▶️ Activar':'⏸️ Desactivar'}</button><button class="g" data-notify-mother="${r.id}" style="color:#25d366;border-color:rgba(37,211,102,.35);font-weight:700" title="Avisar credenciales actualizadas a clientes/revendedores por WhatsApp">📢 Avisar Clientes</button><button class="g" data-gen="${r.id}">Generar perfiles</button>`:t==='zeny_ledger'&&r.estado==='pendiente'&&r.tipo==='recarga'?`<button data-ok="${r.id}">Aprobar</button>`:t==='customers'?`<button class="g" data-admin-cust-credit="${r.id}" data-nom="${esc(r.nombre||r.email||'Cliente')}" style="padding:4px 8px;font-size:.73rem;color:#facc15;border-color:rgba(250,204,21,.4);font-weight:700" title="Entregar cuenta o perfil a crédito a este cliente">💳 Dar Crédito</button><button class="g" data-assign-seller="${r.id}" data-nom="${esc(r.nombre||r.email||'Cliente')}" data-cur="${esc(r.vendedor_id||'')}" data-curnom="${esc(r.vendedor_nombre||'')}">🤝 Asignar Vendedor</button><button class="g" data-set-credit="${r.id}" data-cur="${r.limite_credito!=null?r.limite_credito:0}" data-nom="${esc(r.nombre||r.email||'Usuario')}">💳 Crédito</button><button class="g" data-reset-pw="${r.id}" data-nom="${esc(r.nombre||r.email||'Cliente')}" data-tel="${esc(r.telefono||'')}">🔑 Clave</button>${r.telefono?`<button class="g" data-wa-welcome="${r.id}" data-tel="${esc(r.telefono)}" data-nom="${esc(r.nombre||'Cliente')}">📲 WA</button>`:''}<button class="g" data-promote-reseller="${r.id}" data-nom="${esc(r.nombre||r.email||'Cliente')}" style="color:#38bdf8" title="Promover a Revendedor oficial con código RVD">🤝 Revendedor</button>`:t==='profiles_inventory'?`${r.estado==='disponible'?`<button class="g" data-admin-deliver-credit="${r.id}" data-srv="${esc(r.products?.nombre||r.mother_accounts?.plataforma||'Servicio')}" data-prof="${esc(r.nombre_perfil||'')}" data-price="${r.products?.precio_usd||r.products?.precio_revendedor_usd||5.00}" style="padding:4px 8px;font-size:.73rem;color:#facc15;border-color:rgba(250,204,21,.4);font-weight:700" title="Entregar este perfil a crédito directamente">💳 Entregar a Crédito</button><button class="g" data-admin-deliver-cash="${r.id}" data-srv="${esc(r.products?.nombre||r.mother_accounts?.plataforma||'Servicio')}" data-prof="${esc(r.nombre_perfil||'')}" data-price="${r.products?.precio_usd||r.products?.precio_revendedor_usd||5.00}" style="padding:4px 8px;font-size:.73rem;color:#00f5a0;border-color:rgba(0,245,160,.4);font-weight:700" title="Entregar este perfil al contado">⚡ Contado</button><button class="g" data-admin-assign-reseller="${r.id}" data-cur-id="${esc(r.vendedor_id||'')}" data-cur-name="${esc(r.vendedor||'')}" data-client="${esc(r.cliente_final||r.customers?.nombre||'')}" data-tel="${esc(r.cliente_telefono||r.customers?.telefono||'')}" data-srv="${esc(r.products?.nombre||r.mother_accounts?.plataforma||'Servicio')}" data-prof="${esc(r.nombre_perfil||'')}" style="padding:4px 8px;font-size:.73rem;color:#38bdf8;border-color:rgba(56,189,248,.35);font-weight:700" title="Asignar este perfil a un revendedor">🤝 Revendedor</button>`:(r.estado==='vendido'?`${r.no_renueva?'<span class="pill" style="font-size:.68rem;background:rgba(239,68,68,.2);color:#f87171;border-color:rgba(239,68,68,.4);font-weight:800;margin-right:4px">🔴 NO RENUEVA</span>':''}<button class="g" data-admin-assign-reseller="${r.id}" data-cur-id="${esc(r.vendedor_id||'')}" data-cur-name="${esc(r.vendedor||'')}" data-client="${esc(r.cliente_final||r.customers?.nombre||'')}" data-tel="${esc(r.cliente_telefono||r.customers?.telefono||'')}" data-srv="${esc(r.products?.nombre||r.mother_accounts?.plataforma||'Servicio')}" data-prof="${esc(r.nombre_perfil||'')}" style="padding:4px 8px;font-size:.73rem;color:#38bdf8;border-color:rgba(56,189,248,.35);font-weight:700" title="Asignar o transferir este perfil y cliente a un revendedor">🤝 Revendedor</button><button class="g" data-notify-mother="${r.mother_id}" style="padding:4px 8px;font-size:.73rem;color:#38bdf8;border-color:rgba(56,189,248,.35);font-weight:700" title="Avisar credenciales actualizadas de esta cuenta madre">📢 Avisar</button><button class="g" data-release-prof="${r.id}" data-nom="${esc(r.nombre_perfil)}" data-pin="${esc(r.pin||'')}" data-srv="${esc(r.products?.nombre||r.mother_accounts?.plataforma||'Servicio')}" data-mail="${esc(r.mother_accounts?.correo||'')}" style="padding:4px 8px;font-size:.73rem;${r.no_renueva?'background:rgba(239,68,68,.25);color:#f87171;border-color:#ef4444;font-weight:800':'color:#00f5a0;border-color:rgba(0,245,160,.4);font-weight:700'}" title="Liberar perfil para la venta">${r.no_renueva?'🔓 Liberar YA':'🔓 Liberar'}</button><button class="g" data-tr-prof="${r.id}" style="padding:4px 8px;font-size:.73rem">🔀 Reponer</button>`:'')}`:'';
+const acts=(t,r)=>t==='banners'?`<button class="g" data-preview-banner="${r.id}" style="color:#00f5a0;border-color:rgba(0,245,160,.4);font-weight:700">👁️ Previsualizar</button>`:t==='orders'?`${r.estado==='pendiente'?`<button data-ok="${r.id}" data-tot="${r.total_usd}" data-z="${r.zeny_aplicado||0}">Conciliar y entregar</button><button class="g" data-cred="${r.id}" data-tot="${r.total_usd}" data-nom="${esc(r.customers?.nombre||r.customers?.email||'Cliente')}" data-tel="${esc(r.customers?.telefono||'')}" data-prod="${esc(r.products?.nombre||'Servicio')}">💳 Entregar a Crédito</button><button class="g" data-cash-order="${r.id}" data-tot="${r.total_usd}" data-nom="${esc(r.customers?.nombre||r.customers?.email||'Cliente')}" data-tel="${esc(r.customers?.telefono||'')}" data-prod="${esc(r.products?.nombre||'Servicio')}">💵 Entrega Contado</button><button class="g" data-rej="${r.id}">Rechazar</button>`:''}${r.customers?.telefono?`<button class="g" data-wa-cust-order="${r.id}" data-tel="${esc(r.customers?.telefono||'')}" data-nom="${esc(r.customers?.nombre||'Cliente')}" data-prod="${esc(r.products?.nombre||'Servicio')}" style="padding:4px 8px;font-size:.72rem;color:#25d366;border-color:rgba(37,211,102,.35);font-weight:700" title="Contactar cliente por WhatsApp">📲 WA</button>`:''}${r.estado==='entregado'?`<button class="g" data-tr="${r.id}" style="padding:4px 8px;font-size:.72rem">🔀 Trasladar</button>`:''}${['pagado','entregado'].includes(r.estado)?`<button class="g" data-ref="${r.id}" data-tot="${r.total_usd}" style="padding:4px 8px;font-size:.72rem">Devolver</button>`:''}`:t==='purchases'?`${r.es_credito&&r.estado_pago==='pendiente'?`<button class="g" data-pay-purchase="${r.id}" data-prov="${esc(r.proveedor||'Proveedor')}" data-usdt="${r.monto_usdt||r.monto_usd||0}" data-vence="${r.fecha_limite_pago||''}">💳 Pagar Deuda</button>`:''}`:t==='installments'?`${['pendiente','en_revision'].includes(r.estado)?`<button data-ok-inst="${r.id}">Aprobar cuota</button>`:''}${r.estado!=='pagada'?`<button class="g" data-wa-rem="${r.id}" data-tel="${esc(r.customers?.telefono||'')}" data-nom="${esc(r.customers?.nombre||r.customers?.email||'Cliente')}" data-prod="${esc(r.orders?.products?.nombre||'Servicio')}" data-m="${r.monto_usd}" data-f="${r.fecha_vencimiento}" data-c="${r.numero_cuota}" data-tc="${r.total_cuotas||2}">💬 Cobrar WA</button>`:''}`:t==='mother_accounts'?`${r.activa===false?'<span class="pill" style="font-size:.68rem;background:rgba(239,68,68,.2);color:#f87171;border-color:rgba(239,68,68,.4);font-weight:800;margin-right:4px">🔴 PAUSADA</span>':'<span class="pill" style="font-size:.68rem;background:rgba(0,245,160,.15);color:#00f5a0;border-color:rgba(0,245,160,.3);font-weight:800;margin-right:4px">🟢 ACTIVA</span>'}<button class="g" data-toggle-mother-activa="${r.id}" data-activa="${r.activa!==false?'1':'0'}" style="padding:4px 8px;font-size:.73rem;color:${r.activa===false?'#00f5a0':'#f87171'};border-color:${r.activa===false?'rgba(0,245,160,.4)':'rgba(239,68,68,.4)'};font-weight:700" title="Activar o desactivar cuenta madre">${r.activa===false?'▶️ Activar':'⏸️ Desactivar'}</button><button class="g" data-notify-mother="${r.id}" style="color:#25d366;border-color:rgba(37,211,102,.35);font-weight:700" title="Avisar credenciales actualizadas a clientes/revendedores por WhatsApp">📢 Avisar Clientes</button><button class="g" data-gen="${r.id}">Generar perfiles</button>`:t==='zeny_ledger'&&r.estado==='pendiente'&&r.tipo==='recarga'?`<button data-ok="${r.id}">Aprobar</button>`:t==='customers'?`<button class="g" data-admin-cust-credit="${r.id}" data-nom="${esc(r.nombre||r.email||'Cliente')}" style="padding:4px 8px;font-size:.73rem;color:#facc15;border-color:rgba(250,204,21,.4);font-weight:700" title="Entregar cuenta o perfil a crédito a este cliente">💳 Dar Crédito</button><button class="g" data-assign-seller="${r.id}" data-nom="${esc(r.nombre||r.email||'Cliente')}" data-cur="${esc(r.vendedor_id||'')}" data-curnom="${esc(r.vendedor_nombre||'')}">🤝 Asignar Vendedor</button><button class="g" data-set-credit="${r.id}" data-cur="${r.limite_credito!=null?r.limite_credito:0}" data-nom="${esc(r.nombre||r.email||'Usuario')}">💳 Crédito</button><button class="g" data-reset-pw="${r.id}" data-nom="${esc(r.nombre||r.email||'Cliente')}" data-tel="${esc(r.telefono||'')}">🔑 Clave</button>${r.telefono?`<button class="g" data-wa-welcome="${r.id}" data-tel="${esc(r.telefono)}" data-nom="${esc(r.nombre||'Cliente')}">📲 WA</button>`:''}<button class="g" data-promote-reseller="${r.id}" data-nom="${esc(r.nombre||r.email||'Cliente')}" style="color:#38bdf8" title="Promover a Revendedor oficial con código RVD">🤝 Revendedor</button>`:t==='profiles_inventory'?`${r.estado==='disponible'?`<button class="g" data-admin-deliver-credit="${r.id}" data-srv="${esc(r.products?.nombre||r.mother_accounts?.plataforma||'Servicio')}" data-prof="${esc(r.nombre_perfil||'')}" data-price="${r.products?.precio_usd||r.products?.precio_revendedor_usd||5.00}" style="padding:4px 8px;font-size:.73rem;color:#facc15;border-color:rgba(250,204,21,.4);font-weight:700" title="Entregar este perfil a crédito directamente">💳 Entregar a Crédito</button><button class="g" data-admin-deliver-cash="${r.id}" data-srv="${esc(r.products?.nombre||r.mother_accounts?.plataforma||'Servicio')}" data-prof="${esc(r.nombre_perfil||'')}" data-price="${r.products?.precio_usd||r.products?.precio_revendedor_usd||5.00}" style="padding:4px 8px;font-size:.73rem;color:#00f5a0;border-color:rgba(0,245,160,.4);font-weight:700" title="Entregar este perfil al contado">⚡ Contado</button><button class="g" data-admin-assign-reseller="${r.id}" data-cur-id="${esc(r.vendedor_id||'')}" data-cur-name="${esc(r.vendedor||'')}" data-client="${esc(r.cliente_final||r.customers?.nombre||'')}" data-tel="${esc(r.cliente_telefono||r.customers?.telefono||'')}" data-srv="${esc(r.products?.nombre||r.mother_accounts?.plataforma||'Servicio')}" data-prof="${esc(r.nombre_perfil||'')}" style="padding:4px 8px;font-size:.73rem;color:#38bdf8;border-color:rgba(56,189,248,.35);font-weight:700" title="Asignar este perfil a un revendedor">🤝 Revendedor</button>`:(r.estado==='vendido'?`${r.no_renueva?'<span class="pill" style="font-size:.68rem;background:rgba(239,68,68,.2);color:#f87171;border-color:rgba(239,68,68,.4);font-weight:800;margin-right:4px">🔴 NO RENUEVA</span>':''}<button class="g" data-admin-assign-reseller="${r.id}" data-cur-id="${esc(r.vendedor_id||'')}" data-cur-name="${esc(r.vendedor||'')}" data-client="${esc(r.cliente_final||r.customers?.nombre||'')}" data-tel="${esc(r.cliente_telefono||r.customers?.telefono||'')}" data-srv="${esc(r.products?.nombre||r.mother_accounts?.plataforma||'Servicio')}" data-prof="${esc(r.nombre_perfil||'')}" style="padding:4px 8px;font-size:.73rem;color:#38bdf8;border-color:rgba(56,189,248,.35);font-weight:700" title="Asignar o transferir este perfil y cliente a un revendedor">🤝 Revendedor</button><button class="g" data-notify-mother="${r.mother_id}" style="padding:4px 8px;font-size:.73rem;color:#38bdf8;border-color:rgba(56,189,248,.35);font-weight:700" title="Avisar credenciales actualizadas de esta cuenta madre">📢 Avisar</button><button class="g" data-release-prof="${r.id}" data-nom="${esc(r.nombre_perfil)}" data-pin="${esc(r.pin||'')}" data-srv="${esc(r.products?.nombre||r.mother_accounts?.plataforma||'Servicio')}" data-mail="${esc(r.mother_accounts?.correo||'')}" style="padding:4px 8px;font-size:.73rem;${r.no_renueva?'background:rgba(239,68,68,.25);color:#f87171;border-color:#ef4444;font-weight:800':'color:#00f5a0;border-color:rgba(0,245,160,.4);font-weight:700'}" title="Liberar perfil para la venta">${r.no_renueva?'🔓 Liberar YA':'🔓 Liberar'}</button><button class="g" data-tr-prof="${r.id}" style="padding:4px 8px;font-size:.73rem">🔀 Reponer</button>`:'')}`:'';
 const PK={settings:'key',exchange_rates:'fecha'};
 const cell=(r,c)=>{const v=r[c]; if(typeof v==='string'&&v.startsWith('enc:')) return `<button class="g" data-rv="${esc(v)}">ver</button>`;
   if(c==='created_at'||c==='creado'){
@@ -10231,6 +10231,117 @@ async function ensureAdminSession(){
     console.warn('ensureAdminSession error:', e);
     return !!S.isAdmin;
   }
+}
+
+async function openOrderCashDeliveryModal(orderId, opts = {}) {
+  let paymentMethods = [];
+  try {
+    const { data, error } = await sb.from('payment_methods')
+      .select('id,nombre,tipo,activo,orden')
+      .eq('activo', true)
+      .order('orden');
+    if(error) throw error;
+    paymentMethods = data || [];
+  } catch(err) {
+    return toast('No se pudieron cargar los métodos de pago: ' + err.message);
+  }
+
+  const methodOptions = paymentMethods.map(m =>
+    `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`
+  ).join('');
+
+  $('#dlgBody').innerHTML = `
+    <div style="padding:4px 0">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="font-size:2rem">💵</span>
+        <div>
+          <h3 style="margin:0;color:#00f5a0">Entrega al Contado</h3>
+          <p class="mut" style="font-size:.82rem;margin:2px 0 0">Registra cómo canceló el cliente, confirma la entrega y recupera sus credenciales.</p>
+        </div>
+      </div>
+      <div style="background:rgba(255,255,255,.04);border:1px solid rgba(0,245,160,.25);border-radius:12px;padding:12px;margin-bottom:14px">
+        <div><b>Cliente:</b> ${esc(opts.nom || 'Cliente')}</div>
+        <div><b>Servicio:</b> ${esc(opts.prod || 'Servicio')}</div>
+        <div style="margin-top:6px;font-size:1.1rem;color:#00f5a0;font-weight:800">Total: ${Number(opts.total || 0).toFixed(2)} USD</div>
+      </div>
+      <label style="display:block;font-size:.78rem;font-weight:700;margin-bottom:5px">¿Cómo canceló el cliente?</label>
+      <select id="cashOrderMethod" style="width:100%;padding:10px;margin-bottom:10px">
+        <option value="">💵 Efectivo / Otro método externo</option>
+        ${methodOptions}
+      </select>
+      <label style="display:block;font-size:.78rem;font-weight:700;margin-bottom:5px">Referencia / Nota de pago</label>
+      <input id="cashOrderReference" maxlength="240" placeholder="Ej: Referencia bancaria, efectivo recibido, Binance TXID..." style="width:100%;padding:10px">
+      <p class="mut" style="font-size:.72rem;margin:6px 0 0">Verifica el pago antes de confirmar. La entrega registrará el pedido como pagado y obtendrá las credenciales asociadas.</p>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+        <button class="g" id="btnCancelCashOrder">Cancelar</button>
+        <button id="btnConfirmCashOrder" style="background:#00f5a0;color:#03121c;font-weight:800;border:0;border-radius:9px;padding:10px 16px">✅ Confirmar pago y entregar</button>
+      </div>
+    </div>
+  `;
+  dlg.showModal();
+  $('#btnCancelCashOrder').onclick = () => dlg.close();
+  $('#btnConfirmCashOrder').onclick = async () => {
+    const btn = $('#btnConfirmCashOrder');
+    const methodId = $('#cashOrderMethod')?.value || null;
+    const methodLabel = $('#cashOrderMethod')?.selectedOptions?.[0]?.textContent?.trim() || 'Efectivo / Otro';
+    const reference = ($('#cashOrderReference')?.value || '').trim();
+    if(!reference) return toast('Indica una referencia o nota que identifique cómo canceló el cliente.');
+    if(!confirm(`¿Confirmas que recibiste el pago de ${Number(opts.total || 0).toFixed(2)} USD mediante ${methodLabel} y deseas entregar el servicio?`)) return;
+    btn.disabled = true;
+    btn.textContent = '⏳ Conciliando y obteniendo credenciales...';
+    try {
+      const { data, error } = await sb.rpc('admin_deliver_order_cash', {
+        p_order: orderId,
+        p_metodo_id: methodId,
+        p_referencia: `${methodLabel} · ${reference}`
+      });
+      if(error) throw error;
+      const c = data?.credenciales || {};
+      const client = c.cliente_nombre || opts.nom || 'Cliente';
+      const service = c.servicio || opts.prod || 'Servicio';
+      const phone = (c.cliente_telefono || opts.tel || '').replace(/\\D/g, '');
+      const profile = c.perfil || '';
+      const pin = c.pin || '';
+      const mail = c.correo || '';
+      const password = c.clave || '';
+      const expiry = c.vence || '';
+      const waText = `🌟 *ENTREGA DE SERVICIO - PAGO CONTADO* 🌟\\n━━━━━━━━━━━━━━━━━━━━\\n👤 *Cliente:* ${client}\\n📺 *Servicio:* ${service}\\n👤 *Perfil:* ${profile}${pin ? ` (PIN: ${pin})` : ''}\\n✉️ *Correo:* ${mail}\\n🔑 *Clave:* ${password}\\n━━━━━━━━━━━━━━━━━━━━\\n📅 *Vencimiento:* ${expiry}\\n💵 *Pago recibido:* ${Number(c.total_usd || opts.total || 0).toFixed(2)} USD\\n━━━━━━━━━━━━━━━━━━━━\\n¡Gracias por tu compra!\\n✨ *Emprendimiento Gregory Izquierdo*`;
+      const waTarget = phone ? (phone.startsWith('58') ? phone : '58' + phone.replace(/^0+/, '')) : '';
+      $('#dlgBody').innerHTML = `
+        <div style="text-align:center;padding:8px 0">
+          <div style="font-size:2.6rem">✅</div>
+          <h3 style="color:#00f5a0;margin:6px 0">¡Pago contado conciliado y servicio entregado!</h3>
+          <p class="mut" style="font-size:.82rem">Pedido registrado como entregado. Credenciales recuperadas desde el inventario.</p>
+        </div>
+        <div style="background:rgba(255,255,255,.04);border:1px solid rgba(0,245,160,.25);border-radius:12px;padding:14px;line-height:1.8">
+          <div><b>Cliente:</b> ${esc(client)}</div>
+          <div><b>Servicio:</b> ${esc(service)}</div>
+          <div><b>Perfil:</b> ${esc(profile || '—')}</div>
+          <div><b>PIN:</b> <code>${esc(pin || '—')}</code></div>
+          <div><b>Correo:</b> <code>${esc(mail || '—')}</code></div>
+          <div><b>Clave:</b> <code>${esc(password || '—')}</code></div>
+          <div><b>Vencimiento:</b> ${esc(expiry || '—')}</div>
+          <div><b>Pago:</b> ${esc(methodLabel)} · ${esc(reference)}</div>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">
+          ${waTarget ? '<button id="btnSendCashCredentials" style="background:#25d366;color:#062b17;border:0;border-radius:9px;padding:10px 14px;font-weight:800">📲 Enviar credenciales por WhatsApp</button>' : ''}
+          <button class="g" id="btnCloseCashResult">Cerrar</button>
+        </div>
+      `;
+      $('#btnCloseCashResult').onclick = () => dlg.close();
+      if(waTarget) $('#btnSendCashCredentials').onclick = () => {
+        window.open(`https://wa.me/${waTarget}?text=${encodeURIComponent(waText)}`, '_blank', 'noopener');
+      };
+      invalidateAdminCache('orders');
+      invalidateAdminCache('profiles_inventory');
+      invalidateAdminCache('invoices');
+      admin('orders', { forceRefresh: true });
+    } catch(err) {
+      btn.disabled = false;
+      btn.textContent = '✅ Confirmar pago y entregar';
+      toast('No se pudo completar la entrega al contado: ' + (err.message || err));
+    }
+  };
 }
 
 async function openAdminDirectCreditModal(opts = {}) {
@@ -11808,6 +11919,14 @@ async function admin(t, opts = {}){
     invalidateAdminCache('cuotas');
     invalidateAdminCache('installments');
     admin(t);
+  });
+  app.querySelectorAll('[data-cash-order]').forEach(b => {
+    b.onclick = () => openOrderCashDeliveryModal(b.dataset.cashOrder, {
+      total: b.dataset.tot,
+      nom: b.dataset.nom,
+      tel: b.dataset.tel,
+      prod: b.dataset.prod
+    });
   });
   app.querySelectorAll('[data-rej]').forEach(b=>b.onclick=async()=>{if(confirm('¿Rechazar pedido y liberar el perfil reservado?')){const {error:e}=await sb.rpc('reject_order',{p_order:b.dataset.rej});invalidateAdminCache('orders');invalidateAdminCache('profiles_inventory');e?toast(e.message):admin(t);}});
   app.querySelectorAll('[data-ref]').forEach(b=>b.onclick=()=>refundDlg(b.dataset.ref,b.dataset.tot,()=>admin(t)));
