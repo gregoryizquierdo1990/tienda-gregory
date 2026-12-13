@@ -10885,7 +10885,8 @@ async function admin(t, opts = {}){
     : (t === 'customers'
       ? `<button class="g" id="btnPreRegWhatsApp" style="background:linear-gradient(135deg,rgba(37,211,102,.15),rgba(18,140,126,.2));border-color:#25d366;color:#25d366;font-weight:700">📲 Pre-registro WhatsApp</button>`
       : ((t === 'profiles_inventory' || t === 'orders')
-        ? `<button class="g" id="btnAdminDirectCreditHead" style="background:rgba(250,204,21,.15);border-color:#facc15;color:#facc15;font-weight:700;display:inline-flex;align-items:center;gap:4px">💳 Entregar a Crédito Directo</button>`
+        ? `<button class="g" id="btnAdminDirectCreditHead" style="background:rgba(250,204,21,.15);border-color:#facc15;color:#facc15;font-weight:700;display:inline-flex;align-items:center;gap:4px">💳 Entregar a Crédito Directo</button>
+        <button class="g" id="btnAdminDirectCashHead" style="background:rgba(0,245,160,.12);border-color:#00f5a0;color:#00f5a0;font-weight:700;display:inline-flex;align-items:center;gap:4px">💵 Entregar al Contado Directo</button>`
         : ''));
 
   const refreshBtn = `<button class="g" id="btnAdminQuickRefresh" type="button" style="padding:6px 12px;font-size:.75rem;border-radius:10px;display:inline-flex;align-items:center;gap:4px" title="Refrescar datos (limpiar caché)">🔄 <span>Refrescar</span></button>`;
@@ -10917,7 +10918,8 @@ async function admin(t, opts = {}){
         if(t==='refunds') return refundDlg(null, 0, ()=>{ invalidateAdminCache(t); admin(t); });
         form(null);
       };
-      if($('#btnAdminDirectCreditHead')) $('#btnAdminDirectCreditHead').onclick = () => openAdminDirectCreditModal();
+      if($('#btnAdminDirectCreditHead')) $('#btnAdminDirectCreditHead').onclick = () => openAdminDirectCreditModal({ isCredit: true });
+      if($('#btnAdminDirectCashHead')) $('#btnAdminDirectCashHead').onclick = () => openAdminDirectCreditModal({ isCredit: false });
       if($('#btnPreRegWhatsApp')) $('#btnPreRegWhatsApp').onclick = () => openWhatsAppPreRegisterModal();
     }
     return;
@@ -10943,7 +10945,8 @@ async function admin(t, opts = {}){
         admin(t, { forceRefresh: true });
         toast(`Caché de ${tabInfo.label} actualizada.`);
       };
-      if($('#btnAdminDirectCreditHead')) $('#btnAdminDirectCreditHead').onclick = () => openAdminDirectCreditModal();
+      if($('#btnAdminDirectCreditHead')) $('#btnAdminDirectCreditHead').onclick = () => openAdminDirectCreditModal({ isCredit: true });
+      if($('#btnAdminDirectCashHead')) $('#btnAdminDirectCashHead').onclick = () => openAdminDirectCreditModal({ isCredit: false });
     }
 
     if(!targetPane.children.length){
@@ -11956,6 +11959,9 @@ async function admin(t, opts = {}){
   app.querySelectorAll('[data-tr-prof]').forEach(b=>b.onclick=()=>openTransferModal({profileId:b.dataset.trProf,done:()=>admin(t)}));
   if($('#btnAdminDirectCreditHead')){
     $('#btnAdminDirectCreditHead').onclick = () => openAdminDirectCreditModal({ isCredit: true });
+  }
+  if($('#btnAdminDirectCashHead')){
+    $('#btnAdminDirectCashHead').onclick = () => openAdminDirectCreditModal({ isCredit: false });
   }
   app.querySelectorAll('[data-admin-deliver-credit]').forEach(b => {
     b.onclick = () => openAdminDirectCreditModal({
