@@ -2492,6 +2492,9 @@ const EXTRA = {
                     <a href="${waTargetUrl}" target="_blank" rel="noopener noreferrer" class="cal-sheet-btn" style="text-decoration:none;padding:4px 8px;font-size:.73rem;background:rgba(37,211,102,.18);color:#25d366;border-radius:6px;border:1px solid rgba(37,211,102,.4);font-weight:700" title="Enviar recordatorio oficial por WhatsApp">
                       💬 WhatsApp
                     </a>
+                    <button class="g" data-cal-no-renew-prof="${p.id}" data-cur-pin="${esc(p.pin||'')}" data-nom="${esc(clientName)}" data-srv="${esc(srvName)}" data-mail="${esc(motherMail)}" style="padding:4px 8px;font-size:.73rem;background:rgba(239,68,68,.18);color:#f87171;border:1.5px solid rgba(239,68,68,.45);font-weight:800" title="Marcar no renovará, cerrar la orden y liberar el perfil para la venta">
+                      🚫 No renovará
+                    </button>
                     <button class="g" data-cal-release-prof="${p.id}" data-cur-pin="${esc(p.pin||'')}" data-nom="${esc(clientName)}" data-srv="${esc(srvName)}" data-mail="${esc(motherMail)}" style="padding:4px 8px;font-size:.73rem;background:${p.no_renueva ? 'rgba(239,68,68,.22)' : 'rgba(0,245,160,.14)'};color:${p.no_renueva ? '#f87171' : '#00f5a0'};border:1.5px solid ${p.no_renueva ? 'rgba(239,68,68,.5)' : 'rgba(0,245,160,.35)'};font-weight:800" title="Liberar perfil para la venta en la tienda">
                       ${p.no_renueva ? '🔓 Liberar YA' : '🔓 Liberar'}
                     </button>
@@ -3652,9 +3655,10 @@ Cobrar antes de ${fVenceCred}`;
     });
 
     // Liberar perfil para la venta directamente desde la lista de vencimientos
-    box.querySelectorAll('[data-cal-release-prof]').forEach(btn => {
+    box.querySelectorAll('[data-cal-release-prof], [data-cal-no-renew-prof]').forEach(btn => {
       btn.onclick = () => {
-        const profId = btn.dataset.calReleaseProf;
+        const isNoRenewAction = btn.hasAttribute('data-cal-no-renew-prof');
+        const profId = btn.dataset.calNoRenewProf || btn.dataset.calReleaseProf;
         const nom = btn.dataset.nom || 'Perfil';
         const srv = btn.dataset.srv || 'Servicio';
         const curPin = btn.dataset.curPin || '';
@@ -3665,9 +3669,9 @@ Cobrar antes de ${fVenceCred}`;
         const pinDisplay = isEncPin ? '🔒 Protegido / Cifrado (Asignar uno nuevo)' : (curPin ? esc(curPin) : 'Sin PIN');
 
         $('#dlgBody').innerHTML = `
-          <h3>🔓 Liberar Perfil para la Venta</h3>
+${isNoRenewAction ? '<h3>🚫 Confirmar NO RENOVAR y liberar</h3>' : '<h3>🔓 Liberar Perfil para la Venta</h3>'}
           <p class="mut" style="font-size:.85rem;margin:0 0 12px">
-            El cliente no renovará o el perfil venció. ¿Deseas liberar el perfil <b>${esc(nom)}</b> (${esc(srv)}) para ponerlo inmediatamente a la venta en la tienda?
+            ${isNoRenewAction ? 'Se cerrará la suscripción actual como NO RENOVADA y el perfil volverá al inventario disponible para venderse nuevamente.' : 'El cliente no renovará o el perfil venció. ¿Deseas liberar el perfil <b>' + esc(nom) + '</b> (' + esc(srv) + ') para ponerlo inmediatamente a la venta en la tienda?'}
           </p>
           <div style="background:rgba(255,255,255,.04);border:1.5px solid rgba(0,245,160,.3);border-radius:12px;padding:12px;margin-bottom:14px;font-size:.82rem">
             <div>📧 Cuenta Madre: <b>${esc(mail || '—')}</b></div>
@@ -3683,7 +3687,7 @@ Cobrar antes de ${fVenceCred}`;
           <div style="display:flex;gap:10px;justify-content:flex-end">
             <button class="g" onclick="dlg.close()">Cancelar</button>
             <button id="btnConfirmReleaseCalProfile" style="background:var(--grad);color:#03121c;font-weight:800">
-              🔓 Liberar y Poner en Venta
+${isNoRenewAction ? '🚫 Confirmar No Renovará y Liberar' : '🔓 Liberar y Poner en Venta'}
             </button>
           </div>
         `;
@@ -3765,7 +3769,9 @@ Cobrar antes de ${fVenceCred}`;
             }
 
             dlg.close();
-            toast(`✅ Perfil "${newNom || nom}" liberado con éxito. Ya está disponible en la tienda.`);
+            toast(isNoRenewAction
+              ? `🚫 No renovará registrado. Perfil "${newNom || nom}" liberado y disponible para la venta.`
+              : `✅ Perfil "${newNom || nom}" liberado con éxito. Ya está disponible en la tienda.`);
             setTimeout(() => {
               try {
                 if (typeof EXTRA !== 'undefined' && EXTRA.vencimientos) {
