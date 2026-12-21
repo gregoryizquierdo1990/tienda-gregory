@@ -3085,6 +3085,7 @@ async function loadPublic(){
   const applyCatalog = (rData, pData, sData, bnData, stData) => {
     S.banners = bnData || [];
     S.stock = Object.fromEntries((stData || []).map(x => [x.product_id, Number(x.disponibles)]));
+    S.stockLoaded = Array.isArray(stData);
     S.rate = Number(rData?.[0]?.bs_por_usd || 0);
     S.products = pData || [];
     S.rateDateRaw = rData?.[0]?.fecha || '';
@@ -3108,7 +3109,7 @@ async function loadPublic(){
   };
 
   // Caché de catálogo estático (3 minutos) para renderizado instantáneo en 0ms
-  const CAT_CACHE_KEY = 'gi_static_catalog_v1';
+  const CAT_CACHE_KEY = 'gi_static_catalog_v2';
   let hasFreshCat = false;
   try {
     const rawCat = sessionStorage.getItem(CAT_CACHE_KEY);
@@ -3563,6 +3564,8 @@ function renderGrid(){
   const list=S.products.filter(p=>{
     if(S.franchise && (p.es_exclusivo_central || p.tipo === 'gaming' || p.tipo === 'recarga_telefonica')) return false;
     const isCombo = (p.nombre || '').toLowerCase().includes('combo');
+    // Combos: solo se muestran si todas sus plataformas tienen perfiles disponibles (stock() lo calcula en el servidor)
+    if(isCombo && S.stockLoaded && !(S.stock[p.id] > 0)) return false;
     let matchesType = true;
     if(S.tipo === 'combos'){
       matchesType = isCombo;
@@ -3599,10 +3602,6 @@ function renderTabs(){
     ['combos', '🔥 Combos'],
     ['servicio', '📦 Bajo Pedido']
   ];
-  if(!S.franchise){
-    baseTabs.push(['gaming', 'Juegos']);
-    baseTabs.push(['recarga_telefonica', '📱 Recargas Telefónicas']);
-  }
   $('#tabs').innerHTML=baseTabs.map(([v,t])=>`<button class="${(S.tipo||'')===v?'':'g'}" data-t="${v}">${t}</button>`).join('');
   $('#tabs').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.tipo=b.dataset.t;renderTabs();renderGrid();});
 }
