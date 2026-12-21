@@ -10022,11 +10022,8 @@ const ADMIN_MENU_OPERACIONES = [
       { id: 'demos', label: 'Demos & Pruebas', icon: '🎁' },
       { id: 'products', label: 'Productos', icon: '📦' },
       { id: 'categories', label: 'Categorías', icon: '🏷️' },
-      { id: 'banners', label: 'Banners & Popups', icon: '🎨' },
       { id: 'importar', label: 'Importar Excel', icon: '📥' },
-      { id: 'gemini', label: 'Gemini AI', icon: '✨' },
       { id: 'notificaciones', label: 'Notificaciones Push', icon: '🔔' },
-      { id: 'franquicias', label: 'Franquicias SaaS', icon: '🏢' },
       { id: 'niveles', label: 'Niveles & Beneficios', icon: '🎖️' }
     ]
   }
@@ -10042,8 +10039,7 @@ const ADMIN_MENU_FINANZAS = [
       { id: 'payment_methods', label: 'Métodos de Pago', icon: '💳' },
       { id: 'purchases', label: 'Compras a Proveedores', icon: '🛍️' },
       { id: 'expenses', label: 'Gastos Operativos', icon: '📉' },
-      { id: 'refunds', label: 'Devoluciones & Reembolsos', icon: '🔄' },
-      { id: 'liquidaciones', label: 'Comisiones & Socios', icon: '💼' }
+      { id: 'refunds', label: 'Devoluciones & Reembolsos', icon: '🔄' }
     ]
   }
 ];
@@ -10060,7 +10056,7 @@ const ADMIN_MENU_SISTEMA = [
 
 const ALL_ADMIN_MENUS = [...ADMIN_MENU_OPERACIONES, ...ADMIN_MENU_FINANZAS, ...ADMIN_MENU_SISTEMA];
 
-const HIDDEN_ADMIN_MODULES = new Set(['login_log', 'google_integrations', 'google', 'telegram', 'recargas247', 'dev_studio']);
+const HIDDEN_ADMIN_MODULES = new Set(['login_log', 'google_integrations', 'google', 'telegram', 'recargas247', 'dev_studio', 'banners', 'gemini', 'franquicias', 'franchises', 'liquidaciones', 'partner_commissions']);
 
 function getActiveAdminMenu(){
   const mode = S.adminViewMode || localStorage.getItem('gi_admin_mode') || 'operaciones';
@@ -10087,7 +10083,7 @@ function renderAdminSidebar(curTab, allTabs){
   const activeMenu = getActiveAdminMenu();
   const curMode = S.adminViewMode || 'operaciones';
   const known = new Set(activeMenu.flatMap(g => g.items.map(i => i.id)));
-  const extra = allTabs.filter(k => !HIDDEN_ADMIN_MODULES.has(k) && !known.has(k) && !known.has(ALIAS_TO_MODULE[k]) && !ALL_ADMIN_MENUS.some(g => g.items.some(i => i.id === k)));
+  const extra = allTabs.filter(k => !HIDDEN_ADMIN_MODULES.has(k) && !known.has(k) && !known.has(ALIAS_TO_MODULE[k]) && !ALL_ADMIN_MENUS.some(g => g.items.some(i => i.id === k || i.id === ALIAS_TO_MODULE[k])));
   const groups = [...activeMenu];
   if(extra.length) groups.push({ group: 'Otras tablas', items: extra.map(k => ({ id: k, label: k, icon: '📄' })) });
 
@@ -13345,6 +13341,10 @@ $('#bInstall').onclick=()=>{ const apk=S.settings.app?.apk_url||'', ios=/iphone|
 window._geminiFloatingHistory = window._geminiFloatingHistory || [];
 
 function initGeminiFloatingWidget() {
+  // Asistente Gemini AI desactivado por el administrador (se elimina el botón flotante)
+  $('#geminiFloatingFab')?.remove();
+  $('#geminiFloatingWindow')?.remove();
+  return;
   if (!S.isAdmin) {
     $('#geminiFloatingFab')?.remove();
     $('#geminiFloatingWindow')?.remove();
