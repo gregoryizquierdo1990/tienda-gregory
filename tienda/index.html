@@ -988,7 +988,7 @@ body.is-admin main{max-width:100%!important;width:100%!important;padding:0!impor
 <div class="watermark-bg" id="watermarkBg" aria-hidden="true"><picture><source srcset="/logo.webp" type="image/webp"><img src="/logo.png" alt="" id="watermarkImg" loading="lazy" decoding="async"></picture></div>
 <header><div class="brand"><div class="logo"><picture><source srcset="/logo-badge.webp" type="image/webp"><img src="/logo-badge.png" alt="Emprendimiento Gregory Izquierdo" loading="eager" decoding="async" fetchpriority="high"></picture></div><div><h1 id="biz">Emprendimiento Gregory Izquierdo</h1><div class="rate" id="rate">Cargando tasa BCV…</div></div></div>
 <div class="row"><select id="cur" style="width:auto"><option value="USD">USD $</option><option value="VES">Bs.</option></select>
-<button class="g" id="bHome">Tienda</button><button class="g" id="bInstall">Instalar app</button><button class="g" id="bMesaCambio" style="color:#fde047;border-color:rgba(253,224,71,.35);font-weight:700">💱 Mesa de Cambio</button><button class="g" id="bFranchise" style="color:#a5b4fc;border-color:rgba(165,180,252,.35)">💼 Franquicias</button><button class="g hide" id="bSnd">🔔 Sonido</button><button class="g hide" id="bPortal">Mi portal</button><button class="g" id="bAdmin">Admin</button><button class="g" id="bRegister">Registrarse</button><button id="bLogin">Ingresar</button><button class="g hide" id="bOut">Salir</button></div></header>
+<button class="g" id="bHome">Tienda</button><button class="g" id="bInstall">Instalar app</button><button class="g" id="bMesaCambio" style="color:#fde047;border-color:rgba(253,224,71,.35);font-weight:700">💱 Mesa de Cambio</button><button class="g hide" id="bSnd">🔔 Sonido</button><button class="g hide" id="bPortal">Mi portal</button><button class="g" id="bAdmin">Admin</button><button class="g" id="bRegister">Registrarse</button><button id="bLogin">Ingresar</button><button class="g hide" id="bOut">Salir</button></div></header>
 <main id="app"></main>
 
 <dialog id="dlg"><div id="dlgBody"></div><div class="row" style="margin-top:12px"><button class="g" onclick="dlg.close()">Cerrar</button></div></dialog>
@@ -4054,14 +4054,6 @@ function home(){
         <div style="margin-top:6px">¿Incidencias o reporte de irregularidad? <a href="mailto:emprendimientogregoryizquierdo@gmail.com?subject=Reporte%20Franquicia%20${esc(S.franchise.subdominio)}" style="color:var(--c);text-decoration:underline">Reportar a Central</a></div>
       </div>
     ` : `
-      <div class="franchise-recruit-banner" onclick="openFranchiseModal()">
-        <div>
-          <span class="frb-pill">💼 Oportunidad de Negocio</span>
-          <div class="frb-title">¿Quieres tener tu propia Tienda de Streaming con tu Marca?</div>
-          <div class="frb-desc">Obtén tu plataforma tecnológica SaaS, cobros 100% directos a tu Pago Móvil/Binance y catálogo mayorista.</div>
-        </div>
-        <button type="button" class="frb-btn">Conviértete en Franquiciado ➔</button>
-      </div>
       <div>Soporte: ${esc(S.settings.negocio?.telefono||'')} · ${esc(S.settings.negocio?.correo||'')}</div>
     `}
   </footer>
@@ -13589,16 +13581,10 @@ window.toggleMinimizeGeminiFloatingWidget = toggleMinimizeGeminiFloatingWidget;
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(reg=>{reg.addEventListener('updatefound',()=>{const nw=reg.installing;if(!nw)return;nw.addEventListener('statechange',()=>{if(nw.state==='installed' && navigator.serviceWorker.controller){if(confirm('Hay una nueva versión de la app. ¿Recargar para actualizar?')) location.reload();}});});}).catch(()=>{});
 init();
-if(location.hash === '#franquicia' || location.hash === '#solicitud-franquicia' || location.pathname.includes('solicitud-franquicia')){
-  setTimeout(() => openFranchiseModal(), 450);
-}
 if(location.hash === '#mesa-cambio' || location.hash === '#mesadecambio'){
   setTimeout(() => openMesaCambioModal(), 450);
 }
 window.addEventListener('hashchange', () => {
-  if(location.hash === '#franquicia' || location.hash === '#solicitud-franquicia'){
-    openFranchiseModal();
-  }
   if(location.hash === '#mesa-cambio' || location.hash === '#mesadecambio'){
     openMesaCambioModal();
   }
