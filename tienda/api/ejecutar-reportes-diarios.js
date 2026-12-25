@@ -4,14 +4,14 @@
 // Flujo de ejecución en cadena:
 // 1. Actualización Automática de Tasa Oficial BCV desde DolarAPI y resguardo en Supabase.
 // 2. Verificación y marcaje de cuotas BNPL en mora (check_overdue_installments).
-// 3. AGENTE ESTEBAN (@agenteesteban_bot) - Reporte Matutino Oficial (8:00 AM):
+// 3. AGENTE ESTEBAN (@agentemilos_bot) - Reporte Matutino Oficial (8:00 AM):
 //    - Tasas oficiales (BCV actualizada + USDT Mesa de Cambio)
 //    - Cuentas Madre por vencer hoy
 //    - Clientes Directos y de Revendedores por vencer hoy (con links y copys WhatsApp listos)
 //    - Nuevos Usuarios registrados en las últimas 24h
 //    - Solicitudes de ascenso a Revendedor
 //    - Solicitudes pendientes de recarga en Billetera Zeny
-// 4. AGENTE RAMSES (@agenteramses_bot) - Soporta ejecución de cierre de caja (ayer u hoy en demanda).
+// 4. AGENTE RAMSES (@agentemilos_bot) - Soporta ejecución de cierre de caja (ayer u hoy en demanda).
 
 import { sbRest, formatearFecha } from './_lib.js';
 import { sendEsteban, sendRamses } from './_notify.js';
@@ -138,7 +138,7 @@ export default async function handler(req, res) {
     resultados.tasa_usdt = tasaUsdt;
 
     // =========================================================================
-    // PASO 3: REPORTE MATUTINO (8:00 AM) - AGENTE ESTEBAN (@agenteesteban_bot)
+    // PASO 3: REPORTE MATUTINO (8:00 AM) - AGENTE ESTEBAN (@agentemilos_bot)
     // =========================================================================
     if (tipo === 'matutino' || tipo === 'ambos') {
       const [
@@ -167,7 +167,7 @@ export default async function handler(req, res) {
       // 1. Resumen General y Tasas
       const totalVencimientos = directOrders.length + profiles.length;
       let estebanSummary = `🌅 <b>REPORTE MATUTINO DE GESTIÓN (8:00 AM)</b>\n` +
-        `🤖 <i>Agente Esteban · Emprendimiento Gregory</i>\n` +
+        `🤖 <i>Agente Milos · Emprendimiento Gregory</i>\n` +
         `📅 <b>Fecha:</b> ${formatearFecha(hoy)}\n` +
         `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
         `💱 <b>1. TASAS DE CAMBIO OFICIALES:</b>\n` +
@@ -336,7 +336,7 @@ export default async function handler(req, res) {
     }
 
     // =========================================================================
-    // PASO 4: REPORTE DE CIERRE - AGENTE RAMSES (@agenteramses_bot)
+    // PASO 4: REPORTE DE CIERRE - AGENTE RAMSES (@agentemilos_bot)
     // =========================================================================
     // Si se invoca en demanda o con ?tipo=cierre o ?tipo=ambos
     if (tipo === 'cierre' || tipo === 'ambos') {
@@ -385,7 +385,7 @@ export default async function handler(req, res) {
       const retiroParcialSugerido = Math.round(cuotaGregory * 0.50 * 100) / 100;
 
       let ramsesMsg = `🌙 <b>REPORTE FINANCIERO Y AUDITORÍA DE CAJA</b>\n` +
-        `🤖 <i>Agente Ramses · Auditor Financiero</i>\n` +
+        `🤖 <i>Agente Milos · Auditor Financiero</i>\n` +
         `📅 <b>Período Evaluado:</b> ${formatearFecha(fechaCierre)} · 📊 <b>Tasa BCV:</b> <b>${tasaBcv.toFixed(4)} Bs/USD</b>\n` +
         `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
         `📊 <b>BALANCE FINANCIERO CONSOLIDADO:</b>\n\n` +

@@ -9,49 +9,25 @@ try {
 export const ADMIN_CHAT_ID = '1252102820';
 
 export const BOTS = {
-  ramses: {
-    name: 'Ramses',
-    username: 'agenteramses_bot',
-    tokenSecret: 'telegram_token',
-    envName: 'TELEGRAM_BOT_TOKEN',
-    role: 'Orquestador Inteligente, Supervisor & Reportes'
-  },
-  esteban: {
-    name: 'Esteban',
-    username: 'agenteesteban_bot',
-    tokenSecret: 'telegram_esteban_bot_token',
-    envName: 'TELEGRAM_ESTEBAN_BOT_TOKEN',
-    role: 'Reporte Matutino 8:00 AM'
-  },
-  sahara: {
-    name: 'Sahara',
-    username: 'agentesahara_bot',
-    tokenSecret: 'telegram_sahara_bot_token',
-    envName: 'TELEGRAM_SAHARA_BOT_TOKEN',
-    role: 'Finanzas & Despachos Zeny'
-  },
   milos: {
     name: 'Milos',
     username: 'agentemilos_bot',
     tokenSecret: 'telegram_milos_bot_token',
     envName: 'TELEGRAM_MILOS_BOT_TOKEN',
-    role: 'Externo / Desvinculado'
+    role: 'Orquestador único: avisos, reportes y asistente de la tienda'
   }
 };
 
-export async function sendTelegramBot(botKey = 'ramses', msgHtml, plainMsg, targetChatId = null) {
+export async function sendTelegramBot(botKey = 'milos', msgHtml, plainMsg, targetChatId = null) {
   try {
-    const botCfg = BOTS[botKey] || BOTS.ramses;
-    const dedicatedToken = (await getSecret(botCfg.tokenSecret)) || process.env[botCfg.envName];
-    const usingRamsesFallback = !dedicatedToken && botKey !== 'ramses';
-    const token = dedicatedToken || (usingRamsesFallback
-      ? ((await getSecret('telegram_token')) || process.env.TELEGRAM_BOT_TOKEN)
-      : null);
-    const activeBotName = usingRamsesFallback ? 'Ramses (respaldo)' : botCfg.name;
+    // Milos es el único bot del proyecto: cualquier botKey se envía por Milos
+    const botCfg = BOTS.milos;
+    const token = (await getSecret(botCfg.tokenSecret)) || (await getSecret('telegram_token')) || process.env[botCfg.envName] || process.env.TELEGRAM_BOT_TOKEN;
+    const activeBotName = botCfg.name;
     const chatId = targetChatId || ADMIN_CHAT_ID;
 
     if (!chatId || !token) {
-      return { ok: false, error: `Bot ${botKey} sin token o chat_id no especificado` };
+      return { ok: false, error: 'Milos sin token o chat_id no especificado' };
     }
 
     const payload = {
@@ -86,33 +62,25 @@ export async function sendTelegramBot(botKey = 'ramses', msgHtml, plainMsg, targ
 
     return { ok: true, bot: activeBotName };
   } catch (err) {
-    return { ok: false, error: `Telegram (${botKey}): ${err.message}` };
+    return { ok: false, error: `Telegram (Milos): ${err.message}` };
   }
 }
 
 export async function sendMilos(msgHtml, plainMsg, targetChatId = null) {
-  // Milos ha sido desvinculado de este proyecto. Sus tareas fueron asignadas a Ramses.
-  return sendRamses(msgHtml, plainMsg, targetChatId);
+  return sendTelegramBot('milos', msgHtml, plainMsg, targetChatId);
 }
 
-export async function sendEsteban(msgHtml, plainMsg, targetChatId = null) {
-  return sendTelegramBot('esteban', msgHtml, plainMsg, targetChatId);
-}
-
-export async function sendRamses(msgHtml, plainMsg, targetChatId = null) {
-  return sendTelegramBot('ramses', msgHtml, plainMsg, targetChatId);
-}
-
-export async function sendSahara(msgHtml, plainMsg, targetChatId = null) {
-  return sendTelegramBot('sahara', msgHtml, plainMsg, targetChatId);
-}
+// Alias de compatibilidad: todos los avisos salen por Milos (único bot del proyecto)
+export const sendEsteban = sendMilos;
+export const sendRamses = sendMilos;
+export const sendSahara = sendMilos;
 
 // Mantener compatibilidad directa con código existente
-export async function sendTelegram(msgHtml, plainMsg, botKey = 'ramses', targetChatId = null) {
+export async function sendTelegram(msgHtml, plainMsg, botKey = 'milos', targetChatId = null) {
   return sendTelegramBot(botKey, msgHtml, plainMsg, targetChatId);
 }
 
-export async function sendAll(kind, msg, htmlMsg, targetUserId = null, botKey = 'ramses') {
+export async function sendAll(kind, msg, htmlMsg, targetUserId = null, botKey = 'milos') {
   const out = { telegram: false, push: 0, errores: [] };
 
   // 1. Envío a Telegram por el bot indicado (por defecto Ramses o Sahara para zeny)

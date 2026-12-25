@@ -30,11 +30,11 @@ async function notifyGregoryTelegram(text) {
   }
 }
 
-// Bot Ramses: Entrega credenciales y avisos oficiales a clientes y revendedores
+// Bot Milos: Entrega credenciales y avisos oficiales a clientes y revendedores
 async function notifyCustomerTelegram(chatId, text) {
   if (!chatId) return;
   try {
-    const token = (await getSecret('telegram_token')) || process.env.TELEGRAM_BOT_TOKEN;
+    const token = (await getSecret('telegram_milos_bot_token')) || (await getSecret('telegram_token')) || process.env.TELEGRAM_MILOS_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
     if (!token) { console.error('TELEGRAM_BOT_TOKEN no configurado'); return; }
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',

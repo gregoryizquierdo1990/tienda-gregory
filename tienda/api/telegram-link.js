@@ -51,7 +51,7 @@ export default async function handler(req, res) {
   });
 
   const botSetting = (await sbRest('settings?key=eq.bot&select=value'))?.[0]?.value;
-  const botUsername = botSetting?.username || 'agenteramses_bot';
+  const botUsername = botSetting?.username || 'agentemilos_bot';
   const url = `https://t.me/${botUsername}?start=${linkToken}`;
 
   res.status(200).json({

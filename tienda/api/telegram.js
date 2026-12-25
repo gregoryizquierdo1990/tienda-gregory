@@ -1,9 +1,9 @@
-// Webhook de Telegram interactivo y automatizado para @agenteramses_bot
+// Webhook de Telegram interactivo y automatizado para @agentemilos_bot
 // Vinculado a la tienda de Emprendimiento Gregory Izquierdo
 import { sbRest, getSecret, U, K, formatearFecha } from './_lib.js';
 import { askGemini } from './_gemini.js';
 
-const GREETING_BASE = 'Hola Mi nombre es Ramses Asistente y Orquestador de Emprendimiento Gregory Izquierdo, ¿en qué puedo ayudarte?';
+const GREETING_BASE = 'Hola Mi nombre es Milos Asistente y Orquestador de Emprendimiento Gregory Izquierdo, ¿en qué puedo ayudarte?';
 
 
 // Teclado interactivo exclusivo para Gregory (Dueño & Administrador General)
@@ -11,7 +11,7 @@ const ADMIN_KEYBOARD = [
   [{ text: '📊 Resumen General' }, { text: '💱 Tasa BCV Actual' }],
   [{ text: '📦 Stock en Inventario' }, { text: '👥 Deudas Revendedores' }],
   [{ text: '📋 Vencimientos Próximos' }, { text: '💰 Retiro Seguro & Ganancias' }],
-  [{ text: '💬 Charlar con Ramses (IA)' }]
+  [{ text: '💬 Charlar con Milos (IA)' }]
 ];
 
 // Teclado interactivo para Clientes finales (Bot Público)
@@ -148,7 +148,7 @@ export default async function handler(req, res) {
   const rawText = (cb ? (cb.data || '') : (msg.text || '')).trim();
   const lowerText = rawText.toLowerCase();
 
-  const token = (await getSecret('telegram_token')) || process.env.TELEGRAM_BOT_TOKEN;
+  const token = (await getSecret('telegram_milos_bot_token')) || (await getSecret('telegram_token')) || process.env.TELEGRAM_MILOS_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
   if (!token) return res.status(503).json({ error: 'Bot de Telegram no configurado' });
 
   if (isCallback && cb?.id) {
@@ -252,7 +252,7 @@ export default async function handler(req, res) {
   if (lowerText === '/start' || lowerText.startsWith('/start ')) {
     if (isAdmin) {
       const welcomeAdmin = `👑 <b>¡Hola Gregory!</b>\n` +
-        `Soy <b>Ramses</b>, tu Asistente Ejecutivo e Inteligencia de Negocio en tiempo real.\n\n` +
+        `Soy <b>Milos</b>, tu Asistente Ejecutivo e Inteligencia de Negocio en tiempo real.\n\n` +
         `Estoy conectado a la base de datos de tu tienda. Puedes usar los botones de acceso rápido o <b>escribirme cualquier pregunta o instrucción en lenguaje normal</b> (sobre stock disponible, precios, cuentas madre, deudas de revendedores o pedirme redactar mensajes).\n\n` +
         `¿En qué te colaboro hoy?`;
       await sendTelegram(token, chatId, welcomeAdmin, ADMIN_KEYBOARD);
@@ -414,7 +414,7 @@ export default async function handler(req, res) {
       const keyboard = getCustomerKeyboard(cust);
 
       const successMsg = `✅ <b>¡Inicio de sesión exitoso!</b>\n` +
-        `Bienvenido/a <b>${escHtml(cust.nombre)}</b> al Asistente Interactivo Bot Ramses.` +
+        `Bienvenido/a <b>${escHtml(cust.nombre)}</b> al Asistente Interactivo Bot Milos.` +
         (isRev ? `\n\n🏢 <b>Acceso de Revendedor Autorizado:</b> Dispones de catálogo mayorista, gestión de tus clientes y línea de crédito aprobada.` : '') +
         (isDemo ? `\n\n🔒 <b>Modo Demostración Activo:</b> Cuenta habilitada para pruebas y visualización.` : '') +
         `\n\n¿Qué deseas consultar? Elige una opción abajo 👇`;
@@ -693,7 +693,7 @@ export default async function handler(req, res) {
     }
 
     const msgRetiro = `${semaforo} <b>AUDITORÍA DE RETIRO SEGURO DE GANANCIAS</b>\n` +
-      `🤖 <i>Copiloto Financiero Ramses · Emprendimiento Gregory</i>\n` +
+      `🤖 <i>Copiloto Financiero Milos · Emprendimiento Gregory</i>\n` +
       `📅 <b>Evaluación:</b> ${formatearFecha(vzlaToday)} · <b>Tasa BCV:</b> ${tasa.toFixed(4)} Bs/USD\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
       `📌 <b>ESTADO ACTUAL: ${estadoTitulo}</b>\n\n` +
@@ -738,7 +738,7 @@ export default async function handler(req, res) {
     const profiles = profilesRes || [];
 
     let msgVenc = `📋 <b>VENCIMIENTOS PRÓXIMOS (PRÓXIMOS 7 DÍAS)</b>\n` +
-      `🤖 <i>Copiloto Ramses · Administración Central</i>\n` +
+      `🤖 <i>Copiloto Milos · Administración Central</i>\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
       `🔑 <b>1. Cuentas Madre por vencer (${mothers.length}):</b>\n`;
 
@@ -813,7 +813,7 @@ export default async function handler(req, res) {
     });
 
     let stockMsg = `📦 <b>STOCK EN INVENTARIO (DISPONIBLE PARA VENTA)</b>\n` +
-      `🤖 <i>Copiloto Ramses · Monitor de Inventario</i>\n` +
+      `🤖 <i>Copiloto Milos · Monitor de Inventario</i>\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
 
     const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
@@ -1310,8 +1310,8 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  if (lowerText.includes('charlar con ramses') || lowerText.includes('preguntar a ramses')) {
-    const chatPromptMsg = `💬 <b>Modo Conversación Fluida con Ramses</b> 🤖\n\n` +
+  if (lowerText.includes('charlar con milos') || lowerText.includes('preguntar a milos')) {
+    const chatPromptMsg = `💬 <b>Modo Conversación Fluida con Milos</b> 🤖\n\n` +
       `¡Hola Gregory! Puedes escribirme con total libertad cualquier duda, consulta o instrucción directamente aquí en el chat.\n\n` +
       `<b>Ejemplos de lo que puedes consultarme:</b>\n` +
       `• <i>"¿Cuántas pantallas de Disney nos quedan disponibles?"</i>\n` +
@@ -1364,7 +1364,7 @@ export default async function handler(req, res) {
 
   // Fallback amigable adaptado según el rol si la IA no estuviese disponible
   const fallbackMsg = isReseller
-    ? `🤖 <b>Ramses:</b> Hola <b>${escHtml(cust.nombre)}</b> (Revendedor Autorizado).\n\n` +
+    ? `🤖 <b>Milos:</b> Hola <b>${escHtml(cust.nombre)}</b> (Revendedor Autorizado).\n\n` +
       `Usa los botones del menú inferior para gestionar tu negocio:\n` +
       `• 👥 <b>Mis Clientes & Suscripciones</b>: Monitorea vencimientos y contactos.\n` +
       `• 📦 <b>Catálogo Revendedor</b>: Precios de mayorista y márgenes de ganancia.\n` +
@@ -1373,8 +1373,8 @@ export default async function handler(req, res) {
       `• 💵 <b>Tasa BCV Oficial</b>: Tasa del día.\n` +
       `• 💳 <b>Métodos de Pago</b>: Cuentas BDV, BNC y Binance.`
     : (isAdmin
-      ? `🤖 <b>Ramses:</b> Hola <b>Gregory</b>, ¿en qué te puedo colaborar hoy? Puedes escribirme cualquier pregunta directamente o usar los botones del menú inferior.`
-      : `🤖 <b>Ramses:</b> Hola <b>${escHtml(cust?.nombre || 'Cliente')}</b>, ¿en qué puedo ayudarte?\n\n` +
+      ? `🤖 <b>Milos:</b> Hola <b>Gregory</b>, ¿en qué te puedo colaborar hoy? Puedes escribirme cualquier pregunta directamente o usar los botones del menú inferior.`
+      : `🤖 <b>Milos:</b> Hola <b>${escHtml(cust?.nombre || 'Cliente')}</b>, ¿en qué puedo ayudarte?\n\n` +
         `Usa los botones del menú inferior para consultar al instante:\n` +
         `• 📦 <b>Mis Servicios Activos</b>: Ver credenciales, perfiles y PINs.\n` +
         `• 💰 <b>Mi Saldo Zeny</b>: Consultar saldo en USD y Bolívares.\n` +

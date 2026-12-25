@@ -388,7 +388,7 @@ ${notas ? `📝 <b>Notas:</b> ${notas}\n` : ''}━━━━━━━━━━━
   }
 
   try {
-    const botKey = type === 'despacho_automatico_zeny' ? 'sahara' : 'ramses';
+    const botKey = 'milos';
     const resNotify = await sendAll(kind, plainMsg, htmlMsg, null, botKey);
     return res.json({ ok: true, bot: botKey, ...resNotify });
   } catch (err) {

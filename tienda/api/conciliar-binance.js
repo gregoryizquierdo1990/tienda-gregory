@@ -5,10 +5,10 @@ import { U, K, sbRest, getSecret, requireUser, requireAdmin } from './_lib.js';
 
 const GREGORY_CHAT_ID = '1252102820';
 
-// Notifica a Gregory en su chat personal por Telegram (@agenteramses_bot)
+// Notifica a Gregory en su chat personal por Telegram (@agentemilos_bot)
 async function notifyGregoryTelegram(text) {
   try {
-    const token = (await getSecret('telegram_token')) || process.env.TELEGRAM_BOT_TOKEN;
+    const token = (await getSecret('telegram_milos_bot_token')) || (await getSecret('telegram_token')) || process.env.TELEGRAM_MILOS_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
     if (!token) { console.error('TELEGRAM_BOT_TOKEN no configurado'); return; }
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
@@ -20,7 +20,7 @@ async function notifyGregoryTelegram(text) {
       })
     });
   } catch (err) {
-    console.error('Error enviando notificación a Gregory por Ramses:', err);
+    console.error('Error enviando notificación a Gregory por Milos:', err);
   }
 }
 
@@ -28,7 +28,7 @@ async function notifyGregoryTelegram(text) {
 async function notifyCustomerTelegram(chatId, text) {
   if (!chatId) return;
   try {
-    const token = (await getSecret('telegram_token')) || process.env.TELEGRAM_BOT_TOKEN;
+    const token = (await getSecret('telegram_milos_bot_token')) || (await getSecret('telegram_token')) || process.env.TELEGRAM_MILOS_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
     if (!token) { console.error('TELEGRAM_BOT_TOKEN no configurado'); return; }
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
@@ -40,7 +40,7 @@ async function notifyCustomerTelegram(chatId, text) {
       })
     });
   } catch (err) {
-    console.error('Error enviando credenciales a cliente por Ramses:', err);
+    console.error('Error enviando credenciales a cliente por Milos:', err);
   }
 }
 
@@ -92,7 +92,7 @@ async function sendBinanceDeliveryReceipt(result) {
       `\n📝 <b>Mensaje listo para copiar:</b>\n` +
       `<code>${confirmText}</code>\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `⚡ <i>Pago verificado vía Binance API y entregado automáticamente por Ramses.</i>`;
+      `⚡ <i>Pago verificado vía Binance API y entregado automáticamente por Milos.</i>`;
 
     if (result.telegram_chat_id) {
       const clientMsg = `🎉 <b>¡PAGO BINANCE PAY CONFIRMADO CON ÉXITO!</b> 🟡\n\n` +
