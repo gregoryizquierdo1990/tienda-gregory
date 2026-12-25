@@ -14,7 +14,7 @@
 // 4. AGENTE RAMSES (@agentemilos_bot) - Soporta ejecución de cierre de caja (ayer u hoy en demanda).
 
 import { sbRest, formatearFecha } from './_lib.js';
-import { sendEsteban, sendRamses } from './_notify.js';
+import { sendEsteban, sendRamses, sendTagged } from './_notify.js';
 
 export default async function handler(req, res) {
   // Verificación de seguridad CRON_SECRET de Vercel (si está configurado)
@@ -182,7 +182,7 @@ export default async function handler(req, res) {
         `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
         `👉 <a href="https://www.gregoryizquierdo.xyz/#admin">Abrir Panel de Control Admin</a>`;
 
-      await sendEsteban(estebanSummary);
+      await sendTagged('reporte_matutino', estebanSummary);
       resultados.reportes_enviados.push('Esteban: Resumen Matutino');
 
       // 2. Cuentas Madres por vencer (con perfiles y revendedores asignados)
@@ -202,7 +202,7 @@ export default async function handler(req, res) {
             `   Vencimiento de <code>${escHtml(m.correo)}</code> // Clave: <code>${escHtml(m.clave || 'Sin clave')}</code> // Proveedor: <b>${escHtml(m.proveedor || 'No especificado')}</b> // Perfiles: ${escHtml(perfs || 'Sin perfiles asignados')}\n\n`;
         });
         msgMadres += `⚠️ <i>Gestionar la renovación con el proveedor para no interrumpir pantallas.</i>`;
-        await sendEsteban(msgMadres);
+        await sendTagged('vencimiento_madre', msgMadres);
         resultados.reportes_enviados.push(`Esteban: Cuentas Madre (${mothers.length})`);
       }
 
@@ -239,7 +239,7 @@ export default async function handler(req, res) {
           }
         }
 
-        await sendEsteban(msgCliDirectos);
+        await sendTagged('vencimiento_cliente', msgCliDirectos);
         resultados.reportes_enviados.push(`Esteban: Clientes Directos (${directOrders.length})`);
       }
 
@@ -266,7 +266,7 @@ export default async function handler(req, res) {
             `📝 <b>Copy listo para WhatsApp:</b>\n<code>${escHtml(waText)}</code>\n\n`;
         }
 
-        await sendEsteban(msgPerfiles);
+        await sendTagged('vencimiento_cliente', msgPerfiles);
         resultados.reportes_enviados.push(`Esteban: Clientes Revendedor (${profiles.length})`);
       }
 
@@ -288,7 +288,7 @@ export default async function handler(req, res) {
             `   📅 Registro: <code>${new Date(u.creado).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' })}</code>\n\n`;
         });
 
-        await sendEsteban(msgNuevos);
+        await sendTagged('registros_nuevos', msgNuevos);
         resultados.reportes_enviados.push(`Esteban: Nuevos Registros (${newUsers.length})`);
       }
 
@@ -309,7 +309,7 @@ export default async function handler(req, res) {
         });
 
         msgSolRev += `👉 <a href="https://www.gregoryizquierdo.xyz/#admin">Aprobar en Red de Revendedores</a>`;
-        await sendEsteban(msgSolRev);
+        await sendTagged('solicitud_revendedor', msgSolRev);
         resultados.reportes_enviados.push(`Esteban: Solicitudes Revendedor (${solicitudesRev.length})`);
       }
 
@@ -330,7 +330,7 @@ export default async function handler(req, res) {
         });
 
         msgZeny += `👉 <a href="https://www.gregoryizquierdo.xyz/#admin">Revisar y Conciliar en Billetera Zeny</a>`;
-        await sendEsteban(msgZeny);
+        await sendTagged('recargas_pendientes', msgZeny);
         resultados.reportes_enviados.push(`Esteban: Recargas Zeny Pendientes (${recargasZenyPend.length})`);
       }
     }
@@ -424,7 +424,7 @@ export default async function handler(req, res) {
         `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
         `👉 <a href="https://www.gregoryizquierdo.xyz/#admin">Ver Libro Contable Completo</a>`;
 
-      await sendRamses(ramsesMsg);
+      await sendTagged('cierre_caja', ramsesMsg);
       resultados.reportes_enviados.push(`Ramses: Reporte Cierre (${fechaCierre})`);
     }
 

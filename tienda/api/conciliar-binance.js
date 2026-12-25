@@ -15,7 +15,7 @@ async function notifyGregoryTelegram(text) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: GREGORY_CHAT_ID,
-        text,
+        text: `<b>💳 PAGO / CONCILIACIÓN</b>\n━━━━━━━━━━━━\n${text}`,
         parse_mode: 'HTML'
       })
     });

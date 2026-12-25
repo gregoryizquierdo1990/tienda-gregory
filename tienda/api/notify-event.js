@@ -1,5 +1,5 @@
 // API centralizada para recepción de eventos y despacho de notificaciones a Telegram & Push
-import { sendAll } from './_notify.js';
+import { sendAll, EVENT_TAGS, tagMessage } from './_notify.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -389,6 +389,9 @@ ${notas ? `📝 <b>Notas:</b> ${notas}\n` : ''}━━━━━━━━━━━
 
   try {
     const botKey = 'milos';
+    const tagKey = EVENT_TAGS[type] ? type : 'aviso';
+    htmlMsg = tagMessage(tagKey, htmlMsg, true);
+    plainMsg = tagMessage(tagKey, plainMsg, false);
     const resNotify = await sendAll(kind, plainMsg, htmlMsg, null, botKey);
     return res.json({ ok: true, bot: botKey, ...resNotify });
   } catch (err) {

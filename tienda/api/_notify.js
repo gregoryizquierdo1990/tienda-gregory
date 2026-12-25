@@ -18,6 +18,39 @@ export const BOTS = {
   }
 };
 
+// Etiquetas para distinguir rápido cada tipo de aviso en el chat de Milos
+export const EVENT_TAGS = {
+  compra_servicio: '🛒 COMPRA',
+  recarga_zeny: '💰 RECARGA ZENY',
+  compra_usdt: '💱 COMPRA USDT',
+  reporte_falla: '🛠️ REPORTE DE FALLA',
+  vencimientos_resumen: '⏰ VENCIMIENTOS',
+  nuevo_cliente: '👤 REGISTRO NUEVO',
+  solicitud_revendedor: '🤝 SOLICITUD DE REVENDEDOR',
+  solicitud_franquicia: '🏢 SOLICITUD DE FRANQUICIA',
+  solicitud_taquilla: '🎟️ SOLICITUD DE TAQUILLA',
+  renovacion_suscripcion: '🔄 RENOVACIÓN',
+  pago_credito_revendedor: '💳 PAGO DE CRÉDITO',
+  stock_agotado: '📦 STOCK AGOTADO',
+  pedido_entregado_auto: '✅ ENTREGA AUTOMÁTICA',
+  despacho_automatico_zeny: '⚡ DESPACHO ZENY',
+  solicitud_demo: '🎁 SOLICITUD DE DEMO',
+  reporte_matutino: '🌅 REPORTE MATUTINO',
+  vencimiento_madre: '🏢 VENCE CUENTA MADRE',
+  vencimiento_cliente: '⏰ VENCE SUSCRIPCIÓN',
+  registros_nuevos: '👤 NUEVOS REGISTROS (24H)',
+  recargas_pendientes: '💰 RECARGAS ZENY PENDIENTES',
+  cierre_caja: '🌙 CIERRE DE CAJA',
+  pago_conciliacion: '💳 PAGO / CONCILIACIÓN',
+  aviso: '🔔 AVISO'
+};
+
+export function tagMessage(tagKey, text, html = true) {
+  const tag = EVENT_TAGS[tagKey] || EVENT_TAGS.aviso;
+  const head = html ? `<b>${tag}</b>\n━━━━━━━━━━━━\n` : `${tag}\n━━━━━━━━━━━━\n`;
+  return head + (text || '');
+}
+
 export async function sendTelegramBot(botKey = 'milos', msgHtml, plainMsg, targetChatId = null) {
   try {
     // Milos es el único bot del proyecto: cualquier botKey se envía por Milos
@@ -32,7 +65,7 @@ export async function sendTelegramBot(botKey = 'milos', msgHtml, plainMsg, targe
 
     const payload = {
       chat_id: String(chatId),
-      text: msgHtml,
+      text: String(msgHtml || '').replace(/<br\s*\/?>/gi, '\n'),
       parse_mode: 'HTML',
       disable_web_page_preview: true
     };
@@ -74,6 +107,11 @@ export async function sendMilos(msgHtml, plainMsg, targetChatId = null) {
 export const sendEsteban = sendMilos;
 export const sendRamses = sendMilos;
 export const sendSahara = sendMilos;
+
+// Envío etiquetado: sendTagged('cierre_caja', html, plain?, chatId?)
+export async function sendTagged(tagKey, msgHtml, plainMsg = null, targetChatId = null) {
+  return sendMilos(tagMessage(tagKey, msgHtml, true), tagMessage(tagKey, plainMsg || String(msgHtml || '').replace(/<[^>]+>/g, ''), false), targetChatId);
+}
 
 // Mantener compatibilidad directa con código existente
 export async function sendTelegram(msgHtml, plainMsg, botKey = 'milos', targetChatId = null) {
