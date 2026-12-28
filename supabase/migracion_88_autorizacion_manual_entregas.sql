@@ -83,7 +83,7 @@ BEGIN
   -- Renovaciones: Zeny y crédito también esperan autorización manual.
   SELECT pg_get_functiondef('public.renovar_suscripcion_perfil(uuid,text,uuid,text)'::regprocedure) INTO v_def;
   IF position('v_seller_name text;' in v_def)=0 THEN RAISE EXCEPTION 'No se encontró declaración de vendedor en renovar_suscripcion_perfil'; END IF;
-  v_def := replace(v_def,'  v_seller_name text;','  v_seller_name text;\n  v_ledger_id uuid;');
+  v_def := replace(v_def,'  v_seller_name text;',E'  v_seller_name text;\n  v_ledger_id uuid;');
 
   -- Zeny queda retenido, asociado a la orden y se descuenta solo al aprobar la entrega.
   v_old := E'    insert into zeny_ledger (customer_id, tipo, monto, estado, referencia)\n    values (v_user_id, ''compra'', -v_precio, ''aprobado'', ''Renovación +30d '' || v_srv_nom || '' ('' || coalesce(v_cli_nom, ''P1'') || '')'');';
