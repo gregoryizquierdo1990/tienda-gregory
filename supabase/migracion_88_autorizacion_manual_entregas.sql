@@ -26,7 +26,7 @@ BEGIN
 
   -- Crédito de revendedor: reservar perfil y cupo, sin activar fechas ni exponer credenciales.
   SELECT pg_get_functiondef('public.comprar_producto_credito_revendedor(uuid,jsonb,text)'::regprocedure) INTO v_def;
-  IF position('estado = ''vendido'',',v_def)=0 THEN RAISE EXCEPTION 'No se encontró estado vendido en crédito revendedor'; END IF;
+  IF position('estado = ''vendido'',' in v_def)=0 THEN RAISE EXCEPTION 'No se encontró estado vendido en crédito revendedor'; END IF;
   v_def := replace(v_def,'estado = ''vendido'',','estado = ''reservado'',');
   v_old := E'        inicia = current_date,\n        vence = v_f_vence,\n        assigned_customer_id = v_user_id,\n        cliente_final = v_nom_final,\n        cliente_telefono = coalesce(v_buyer_phone, ''''),\n        vendedor_id = v_user_id,\n        vendedor = coalesce(v_buyer_name, ''Revendedor''),\n';
   v_def := replace(v_def,v_old,'');
