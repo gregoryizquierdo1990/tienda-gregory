@@ -83,6 +83,7 @@ BEGIN
     v_def := replace(v_def,'''correo_cuenta'', v_mother_correo, ''clave_cuenta'', v_mother_clave, ''nombre_perfil'', v_prof_nombre, ''pin_perfil'', v_prof_pin','''requiere_autorizacion_admin'', true');
     v_def := replace(v_def,E'''correo_cuenta'', v_mother_correo,\n          ''clave_cuenta'', v_mother_clave,\n          ''nombre_perfil'', v_prof_nombre,\n          ''pin_perfil'', v_prof_pin',E'''requiere_autorizacion_admin'', true');
     v_def := replace(v_def,E'''correo_cuenta'', v_mother_correo,\n    ''clave_cuenta'', v_mother_clave,\n    ''nombre_perfil'', v_prof_nombre,\n    ''pin_perfil'', v_prof_pin',E'''requiere_autorizacion_admin'', true');
+    v_def := replace(v_def,E'''correo_cuenta'', v_mother_correo,\n        ''clave_cuenta'', v_mother_clave,\n        ''nombre_perfil'', v_prof_nombre,\n        ''pin_perfil'', v_prof_pin',E'''requiere_autorizacion_admin'', true');
     v_def := replace(v_def,E'SET conciliado_por = ''BINANCE_AUTOMATIZADO'',','SET conciliado_at = now(), pagado_at = now(), conciliado_por = ''BINANCE_VERIFICADO'',');
     v_def := replace(v_def,E'SET conciliado_por = ''BINANCE_AUTOMATIZADO'',\n            referencia =','SET conciliado_at = now(), pagado_at = now(), conciliado_por = ''BINANCE_VERIFICADO'',\n            referencia =');
     v_def := replace(v_def,E'SET conciliado_por = v_banco_tag || ''_AUTOMATIZADO'',',E'SET conciliado_at = now(), pagado_at = now(), conciliado_por = v_banco_tag || ''_VERIFICADO'',');
