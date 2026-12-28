@@ -30,27 +30,6 @@ async function notifyGregoryTelegram(text) {
   }
 }
 
-// Bot Milos: Entrega credenciales y avisos oficiales a clientes y revendedores
-async function notifyCustomerTelegram(chatId, text) {
-  if (!chatId) return;
-  try {
-    const token = (await getSecret('telegram_milos_bot_token')) || (await getSecret('telegram_token')) || process.env.TELEGRAM_MILOS_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
-    if (!token) { console.error('TELEGRAM_BOT_TOKEN no configurado'); return; }
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: String(chatId),
-        text,
-        parse_mode: 'HTML'
-      })
-    });
-  } catch (err) {
-    console.error('Error enviando credenciales a cliente por Bot Diego:', err);
-  }
-}
-
-// Emite el comprobante estructurado a Gregory y las credenciales al cliente
 // Notifica únicamente al administrador que el pago fue conciliado.
 // Las credenciales quedan ocultas hasta que Gregory autorice la entrega en el panel.
 async function sendPaymentVerifiedNotice(result, monto, banco, cleanRef, cleanTel, fechaHoraBanco) {
