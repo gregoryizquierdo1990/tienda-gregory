@@ -1650,13 +1650,13 @@ async function openRenewalModal(opts = {}) {
         <input type="radio" name="renewPayMethod" value="zeny" ${canPayZeny ? 'checked' : ''} style="margin-top:3px">
         <div style="flex:1">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <b>💳 Billetera ZenyPoints (Instantáneo)</b>
+            <b>💳 Billetera ZenyPoints (Saldo reservado)</b>
             <span class="pill" style="font-size:.72rem;${canPayZeny ? 'background:rgba(0,245,160,.12);color:#00f5a0' : 'background:rgba(239,68,68,.12);color:#f87171'}">
               Tu saldo: $${zenyBal.toFixed(2)} ZP
             </span>
           </div>
           <div class="mut" style="font-size:.74rem;margin-top:2px">
-            ${canPayZeny ? '✅ Se descontará al instante y la cuenta se renovará de forma inmediata.' : '⚠️ Saldo Zeny insuficiente para esta renovación.'}
+            ${canPayZeny ? 'El saldo se reservará; el servicio se extenderá cuando el administrador autorice la renovación.' : '⚠️ Saldo Zeny insuficiente para esta renovación.'}
           </div>
         </div>
       </label>
@@ -1673,7 +1673,7 @@ async function openRenewalModal(opts = {}) {
               </span>
             </div>
             <div class="mut" style="font-size:.74rem;margin-top:2px">
-              La renovación se aplica de inmediato. El importe ($${priceUsd.toFixed(2)}) se sumará a tus cuentas por pagar.
+              La solicitud quedará pendiente; al aprobarla se extenderá el servicio y se registrará el plazo de 7 días.
             </div>
           </div>
         </label>
@@ -1808,31 +1808,26 @@ async function openRenewalModal(opts = {}) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          type: selMetodo === 'zeny' ? 'despacho_automatico_zeny' : 'renovacion_suscripcion',
+          type: 'renovacion_pendiente_autorizacion',
           data: {
-            operacion: 'Renovación de Suscripción (+30 días)',
+            operacion: 'Solicitud de renovación (+30 días)',
             cliente: nom || S.me?.nombre || S.user?.email,
-            email: S.user?.email,
             telefono: tel || S.me?.telefono,
             es_revendedor: !!isReseller,
             revendedor: isReseller ? (S.me?.nombre || S.user?.email) : 'Directo',
             servicio: srv,
             producto: srv,
-            perfil: prof,
-            pin: pin || '',
-            cuenta_madre: mail || '',
-            nuevo_vencimiento: result.nuevo_vencimiento || nextVenceStr,
             metodo: selMetodo === 'zeny' ? 'Billetera Zeny' : (selMetodo === 'credito' ? 'Línea de Crédito' : 'Transferencia / Pago Móvil'),
-            referencia: refVal || 'Pago directo Zeny',
+            referencia: refVal || (selMetodo === 'zeny' ? 'Saldo Zeny reservado' : 'Solicitud de crédito'),
             total_usd: priceUsd,
-            monto_usd: priceUsd,
-            saldo_restante: result.saldo_restante != null ? result.saldo_restante : Math.max(0, zenyBal - priceUsd),
-            order_id: result.order_id
+            order_id: result.order_id,
+            vence_actual: curVence,
+            nuevo_vencimiento_pendiente: nextVenceStr
           }
         })
       }).catch(()=>{});
 
-      const waRenewalMsg = `🌟 *RENOVACIÓN DE SERVICIO EXITOSA* 🌟\n━━━━━━━━━━━━━━━━━━━━\n👤 *Cliente:* ${nom}\n📺 *Servicio:* ${srv}\n👤 *Perfil:* ${prof}${pin ? ` (PIN: ${pin})` : ''}\n${mail ? `✉️ *Correo:* ${mail}\n🔑 *Clave:* (Se mantiene la misma)\n` : ''}📅 *Nuevo Vencimiento:* ${result.nuevo_vencimiento || nextVenceStr}\n━━━━━━━━━━━━━━━━━━━━\n✅ Tu suscripción continúa activa sin interrupción. ¡Gracias por tu preferencia!\n✨ *Emprendimiento Gregory Izquierdo*`;
+      const waRenewalMsg = `Hola ${nom || 'Cliente'} 👋. Recibimos tu solicitud de renovación de ${srv}. El vencimiento actual sigue siendo ${curVence || 'el registrado en tu portal'}; la extensión hasta ${nextVenceStr} se aplicará únicamente después de verificar el pago y recibir autorización del administrador. Gracias por tu paciencia.`;
 
       const cleanPhone = (tel || '').replace(/\D/g, '');
       const waTarget = cleanPhone.startsWith('58') ? cleanPhone : (cleanPhone ? '58' + cleanPhone.replace(/^0+/, '') : '');
@@ -1842,29 +1837,30 @@ async function openRenewalModal(opts = {}) {
         <div style="text-align:center;padding:10px 0">
           <div style="font-size:3rem">🎉</div>
           <h3 style="margin:8px 0;color:#00f5a0">
-            ${result.estado === 'pendiente' ? '¡Solicitud de Renovación Registrada!' : '¡Suscripción Renovada con Éxito!'}
+            ${['pendiente', 'pendiente_autorizacion'].includes(result.estado) ? '¡Solicitud de Renovación Registrada!' : 'Solicitud recibida'}
           </h3>
           <p class="mut" style="font-size:.85rem;margin:0 0 16px">
-            ${result.estado === 'pendiente' 
-              ? `Tu referencia <b>${esc(refVal)}</b> está en proceso de verificación por Gregory. Una vez validada, el vencimiento se extenderá automáticamente.`
-              : `El servicio ha sido extendido +30 días hasta el <b style="color:#00f5a0">${result.nuevo_vencimiento || nextVenceStr}</b> manteniendo exactamente las mismas credenciales.`
+            ${['pendiente', 'pendiente_autorizacion'].includes(result.estado)
+              ? `La solicitud quedó registrada. El servicio conserva su vencimiento actual (<b>${esc(curVence || 'ver portal')}</b>) hasta que el administrador verifique el pago y autorice la renovación. La nueva fecha prevista es <b style="color:#38bdf8">${result.nuevo_vencimiento_pendiente || nextVenceStr}</b>.`
+              : `La solicitud fue recibida. La extensión se aplicará después de la autorización administrativa.`
             }
           </p>
 
           <div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;text-align:left;margin-bottom:16px;font-size:.82rem">
             <div>📺 <b>Servicio:</b> ${esc(srv)} (${esc(prof)})</div>
             ${mail ? `<div>✉️ <b>Cuenta:</b> ${esc(mail)}</div>` : ''}
-            <div>📅 <b>Nuevo Vencimiento:</b> <b style="color:#00f5a0">${result.nuevo_vencimiento || nextVenceStr}</b></div>
+            <div>📅 <b>Vencimiento actual:</b> ${esc(curVence || 'Ver portal')}</div>
+            <div>🕓 <b>Nuevo vencimiento previsto tras aprobación:</b> <b style="color:#38bdf8">${result.nuevo_vencimiento_pendiente || nextVenceStr}</b></div>
             <div>💵 <b>Monto:</b> $${priceUsd.toFixed(2)} USD</div>
           </div>
 
           <div style="display:flex;flex-direction:column;gap:8px">
             <button class="clean-copy-btn" data-clean-copy="${esc(waRenewalMsg)}" style="width:100%;padding:10px;font-size:.85rem;background:rgba(0,245,160,.12);color:#00f5a0;border:1.5px solid rgba(0,245,160,.4);border-radius:10px;cursor:pointer;font-weight:700">
-              📋 Copiar Confirmación para el Cliente
+              📋 Copiar Aviso de Solicitud Pendiente
             </button>
             ${waSendUrl ? `
               <a href="${waSendUrl}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;padding:10px;font-size:.85rem;background:#25D366;color:#fff;border-radius:10px;text-decoration:none;font-weight:800">
-                💬 Enviar Confirmación por WhatsApp
+                💬 Avisar por WhatsApp (pendiente de aprobación)
               </a>
             ` : ''}
             <button class="g" id="btnFinishRenew" style="width:100%;margin-top:6px;padding:9px;border-radius:10px">
