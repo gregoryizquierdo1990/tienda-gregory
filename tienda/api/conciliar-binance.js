@@ -24,93 +24,29 @@ async function notifyGregoryTelegram(text) {
   }
 }
 
-// Entrega credenciales y avisos oficiales al cliente por Telegram
-async function notifyCustomerTelegram(chatId, text) {
-  if (!chatId) return;
-  try {
-    const token = (await getSecret('telegram_milos_bot_token')) || (await getSecret('telegram_token')) || process.env.TELEGRAM_MILOS_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
-    if (!token) { console.error('TELEGRAM_BOT_TOKEN no configurado'); return; }
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: String(chatId),
-        text,
-        parse_mode: 'HTML'
-      })
-    });
-  } catch (err) {
-    console.error('Error enviando credenciales a cliente por Milos:', err);
-  }
-}
-
-// Emite el comprobante estructurado a Gregory y las credenciales al cliente
-async function sendBinanceDeliveryReceipt(result) {
-  try {
-    const nowStr = new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' });
-    const orderShort = result.order_id ? String(result.order_id).slice(0, 8) : 'OK';
-    const cliNom = result.cliente || 'Cliente';
-    const cliTel = result.telefono || '';
-    const cliRol = result.cliente_rol || (result.es_revendedor ? 'Revendedor Oficial' : 'Cliente Directo');
-    const prodNom = result.producto || 'Suscripción Digital';
-    const usdtVal = Number(result.monto_usdt || result.total_usd || 0).toFixed(2);
-    const cEmail = result.correo_cuenta || '';
-    const cPass = result.clave_cuenta || '';
-    const cProf = result.nombre_perfil || '';
-    const cPin = result.pin_perfil || '';
-    const bOrdId = result.binance_order_id || 'N/D';
-    const bTxId = result.transaction_id || '';
-    const payerName = result.payer_name || 'Usuario Binance';
-    const payerId = result.payer_binance_id || '';
-
-    const confirmText = `¡Hola ${cliNom}! 🎉 Confirmamos tu pago de ${prodNom} por Binance Pay (${usdtVal} USDT - Ref: ${bOrdId}).\n` +
-      `Tus credenciales ya están activas:\n` +
-      (cEmail ? `📧 Correo: ${cEmail}\n` : '') +
-      (cPass ? `🔑 Clave: ${cPass}\n` : '') +
-      (cProf ? `👤 Perfil: ${cProf}\n` : '') +
-      (cPin ? `🔒 PIN: ${cPin}\n` : '') +
-      `¡Que disfrutes tu servicio! ⭐`;
-
-    const msg = `🧾 <b>COMPROBANTE BINANCE PAY AUTOMÁTICO</b> 🟡\n` +
-      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `🆔 <b>Nro. de Orden:</b> <code>#${orderShort}</code>\n` +
-      `🏦 <b>Método:</b> <b>Binance Pay (USDT)</b>\n` +
-      `🔢 <b>Order ID Binance:</b> <code>${bOrdId}</code>\n` +
-      (bTxId ? `🔗 <b>Transaction ID:</b> <code>${bTxId}</code>\n` : '') +
-      `💵 <b>Monto Recibido:</b> <b>${usdtVal} USDT</b>\n` +
-      `👤 <b>Pagador Binance:</b> <b>${payerName}</b> ${payerId ? `(ID: <code>${payerId}</code>)` : ''}\n` +
-      `⏰ <b>Fecha y Hora:</b> ${nowStr}\n` +
-      `🛒 <b>Producto:</b> <b>${prodNom}</b>\n` +
-      `👤 <b>Cliente Tienda:</b> <b>${cliNom}</b> [<b>${cliRol}</b>]\n` +
-      (cliTel ? `📱 <b>Teléfono:</b> <code>${cliTel}</code>\n` : '') +
-      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `🔑 <b>Credenciales Entregadas:</b>\n` +
-      (cEmail ? `📧 <b>Correo:</b> <code>${cEmail}</code>\n` : '') +
-      (cPass ? `🔑 <b>Clave:</b> <code>${cPass}</code>\n` : '') +
-      (cProf ? `👤 <b>Perfil:</b> <code>${cProf}</code>\n` : '') +
-      (cPin ? `🔒 <b>PIN:</b> <code>${cPin}</code>\n` : '') +
-      `\n📝 <b>Mensaje listo para copiar:</b>\n` +
-      `<code>${confirmText}</code>\n` +
-      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `⚡ <i>Pago verificado vía Binance API y entregado automáticamente por Milos.</i>`;
-
-    if (result.telegram_chat_id) {
-      const clientMsg = `🎉 <b>¡PAGO BINANCE PAY CONFIRMADO CON ÉXITO!</b> 🟡\n\n` +
-        `Tu compra de <b>${prodNom}</b> por <b>${usdtVal} USDT</b> ha sido validada y activada al instante.\n\n` +
-        `📱 <b>Datos de acceso activados:</b>\n` +
-        (cEmail ? `📧 <b>Correo:</b> <code>${cEmail}</code>\n` : '') +
-        (cPass ? `🔑 <b>Clave:</b> <code>${cPass}</code>\n` : '') +
-        (cProf ? `👤 <b>Perfil:</b> <code>${cProf}</code>\n` : '') +
-        (cPin ? `🔒 <b>PIN:</b> <code>${cPin}</code>\n` : '') +
-        `\n✅ Tus credenciales también quedan respaldadas en <b>Mi Portal</b> en nuestra tienda web.\n\n¡Gracias por preferirnos!`;
-
-      await notifyCustomerTelegram(result.telegram_chat_id, clientMsg);
-    }
-
-    await notifyGregoryTelegram(msg);
-  } catch (err) {
-    console.error('Error generando comprobante Binance:', err);
-  }
+// Notifica al administrador que el pago fue conciliado. Nunca envía credenciales ni mensajes al cliente.
+async function sendBinancePaymentNotice(result) {
+  const safe = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const orderShort = result.order_id ? String(result.order_id).slice(0, 8) : 'N/D';
+  const client = safe(result.cliente || 'Cliente');
+  const product = safe(result.producto || 'Servicio digital');
+  const amount = Number(result.monto_usdt || result.total_usd || 0).toFixed(2);
+  const binanceOrder = safe(result.binance_order_id || 'N/D');
+  const tx = safe(result.transaction_id || 'N/D');
+  const payer = safe(result.payer_name || 'No indicado');
+  const msg = [
+    '<b>💳 PAGO BINANCE VERIFICADO — PENDIENTE DE AUTORIZACIÓN</b>',
+    '━━━━━━━━━━━━━━━━━━━━',
+    '🆔 <b>Pedido:</b> <code>#' + safe(orderShort) + '</code>',
+    '👤 <b>Cliente:</b> ' + client,
+    '🛒 <b>Servicio:</b> ' + product,
+    '💵 <b>Monto:</b> <b>' + amount + ' USDT</b>',
+    '🔢 <b>Binance Order:</b> <code>' + binanceOrder + '</code>',
+    '🔗 <b>Transacción:</b> <code>' + tx + '</code>',
+    '👛 <b>Pagador:</b> ' + payer,
+    '⏳ El pago quedó conciliado. No se entregaron credenciales; requiere autorización manual desde el panel.'
+  ].join('\n');
+  await notifyGregoryTelegram(msg);
 }
 
 // Obtener transacciones recientes de Binance Pay
@@ -185,8 +121,8 @@ export default async function handler(req, res) {
         body: JSON.stringify({ p_order_id: checkoutOrderId })
       });
       if (bufResult?.matched) {
-        await sendBinanceDeliveryReceipt(bufResult);
-        return res.status(200).json({ ok: true, matched: true, action: 'delivered' });
+        await sendBinancePaymentNotice(bufResult);
+        return res.status(200).json({ ok: true, matched: true, action: 'payment_verified_pending_admin' });
       }
     } else {
       return res.status(400).json({ error: 'Acción no válida' });
@@ -238,8 +174,8 @@ export default async function handler(req, res) {
           })
         });
         if (rpcRes?.matched) {
-          await sendBinanceDeliveryReceipt(rpcRes);
-          return res.status(200).json({ ok: true, matched: true, action: 'delivered' });
+          await sendBinancePaymentNotice(rpcRes);
+          return res.status(200).json({ ok: true, matched: true, action: 'payment_verified_pending_admin' });
         }
       } else {
         const rpcRes = await sbRest('rpc/conciliar_pedido_binance', {
@@ -257,7 +193,7 @@ export default async function handler(req, res) {
         if (rpcRes?.matched) {
           matchedCount++;
           matches.push(rpcRes);
-          await sendBinanceDeliveryReceipt(rpcRes);
+          await sendBinancePaymentNotice(rpcRes);
         }
       }
     }

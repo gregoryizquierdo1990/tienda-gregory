@@ -323,40 +323,50 @@ ${perfil ? `👤 <b>Perfil:</b> <code>${perfil}</code>\n` : ''}${pin ? `🔒 <b>
       break;
     }
 
-    // 14. DESPACHO AUTOMÁTICO CON BILLETERA ZENY (SIN CONCILIACIÓN MANUAL)
+    // Pago Zeny: solo aviso administrativo, sin credenciales ni entrega automática.
+    case 'pago_zeny_pendiente_autorizacion':
     case 'despacho_automatico_zeny': {
-      const operacion = escHtml(data.operacion || data.tipo_operacion || 'Compra Instantánea');
-      const prod = escHtml(data.producto || data.servicio || 'Suscripción Digital');
+      const operacion = escHtml(data.operacion || 'Compra con Zeny');
+      const prod = escHtml(data.producto || data.servicio || 'Servicio Digital');
       const nom = escHtml(data.cliente || data.nombre || 'Cliente');
-      const correo = escHtml(data.correo || data.email || 'No especificado');
-      const rol = data.es_revendedor ? 'Revendedor Oficial' : 'Cliente Directo';
       const usd = Number(data.total_usd || data.monto_usd || 0).toFixed(2);
-      const saldoRestante = Number(data.saldo_restante != null ? data.saldo_restante : (data.zeny_balance || 0)).toFixed(2);
-      const perfil = escHtml(data.perfil || data.nombre_perfil || '');
-      const pin = escHtml(data.pin || '');
-      const cuentaMadre = escHtml(data.cuenta_madre || data.correo_cuenta || '');
-      const vencimiento = escHtml(data.nuevo_vencimiento || data.vence || '');
-      const ordId = escHtml(data.order_id ? String(data.order_id).slice(0, 8) : 'OK');
-      const datosAct = escHtml(data.datos_activacion || '');
-
-      plainMsg = `⚡ ¡DESPACHO AUTOMÁTICO ZENY! [${operacion}] ${prod} - $${usd} USD. Destinatario: ${nom} (${rol}). Saldo rest: $${saldoRestante} ZP.`;
-      htmlMsg = `⚡ <b>¡DESPACHO AUTOMÁTICO CON BILLETERA ZENY!</b>
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🏷️ <b>Operación:</b> <b>${operacion}</b>
-👤 <b>Destinatario:</b> <b>${nom}</b> (<b>${rol}</b>)
-📱 <b>WhatsApp:</b> ${waLink ? `<a href="${waLink}">+${cleanPhone}</a>` : 'No registrado'}
-✉️ <b>Correo:</b> <code>${correo}</code>
-📺 <b>Servicio / Producto:</b> <b>${prod}</b>
-${perfil ? `👤 <b>Perfil:</b> <code>${perfil}</code>\n` : ''}${pin ? `🔒 <b>PIN:</b> <code>${pin}</code>\n` : ''}${cuentaMadre ? `📧 <b>Cuenta:</b> <code>${cuentaMadre}</code>\n` : ''}${vencimiento ? `📅 <b>Vencimiento (+30d):</b> <code>${vencimiento}</code>\n` : ''}${datosAct ? `📝 <b>Datos:</b> <code>${datosAct}</code>\n` : ''}━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-💰 <b>Monto Descontado:</b> <b>$${usd} ZP (USD)</b>
-💳 <b>Saldo Zeny Restante:</b> <b>$${saldoRestante} ZP</b>
-🆔 <b>Pedido ID:</b> <code>#${ordId}</code>
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ <i>Despachado y entregado automáticamente. 0 segundos sin conciliación manual.</i>
-👉 <a href="${siteUrl}/#admin">Ver en Panel Admin</a>`;
+      const ordId = escHtml(data.order_id ? String(data.order_id).slice(0, 8) : 'N/D');
+      plainMsg = 'PAGO ZENY REGISTRADO — PENDIENTE DE AUTORIZACIÓN. Pedido #' + ordId + ', ' + prod + ', cliente ' + nom + ', $' + usd + ' USD.';
+      htmlMsg = '<b>💳 PAGO ZENY REGISTRADO — PENDIENTE DE AUTORIZACIÓN</b>\n' +
+        '━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n' +
+        '🏷️ <b>Operación:</b> ' + operacion + '\n' +
+        '🆔 <b>Pedido:</b> <code>#' + ordId + '</code>\n' +
+        '👤 <b>Cliente:</b> ' + nom + '\n' +
+        '📺 <b>Servicio:</b> ' + prod + '\n' +
+        '💵 <b>Monto:</b> $' + usd + ' USD\n' +
+        '⏳ Saldo reservado. No se entregaron credenciales. Verifica el pedido y autoriza la entrega desde el panel.\n' +
+        '<a href="' + siteUrl + '/#admin">Abrir Panel Admin</a>';
       break;
     }
 
+    // Renovaciones de cualquier método: no extender hasta revisión y autorización.
+    case 'renovacion_pendiente_autorizacion': {
+      const prod = escHtml(data.producto || data.servicio || 'Servicio Digital');
+      const nom = escHtml(data.cliente || 'Cliente');
+      const metodo = escHtml(data.metodo || 'No indicado');
+      const monto = Number(data.total_usd || 0).toFixed(2);
+      const orderId = escHtml(data.order_id ? String(data.order_id).slice(0, 8) : 'N/D');
+      const actual = escHtml(data.vence_actual || 'No indicado');
+      const previsto = escHtml(data.nuevo_vencimiento_pendiente || 'Pendiente');
+      plainMsg = 'RENOVACIÓN PENDIENTE DE AUTORIZACIÓN #' + orderId + ': ' + prod + ', ' + nom + ', $' + monto + ' USD, método ' + metodo + '.';
+      htmlMsg = '<b>🔄 RENOVACIÓN PENDIENTE DE AUTORIZACIÓN</b>\n' +
+        '━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n' +
+        '🆔 <b>Pedido:</b> <code>#' + orderId + '</code>\n' +
+        '👤 <b>Cliente:</b> ' + nom + '\n' +
+        '📺 <b>Servicio:</b> ' + prod + '\n' +
+        '💳 <b>Método:</b> ' + metodo + '\n' +
+        '💵 <b>Monto:</b> $' + monto + ' USD\n' +
+        '📅 <b>Vencimiento actual:</b> ' + actual + '\n' +
+        '🕓 <b>Vencimiento previsto:</b> ' + previsto + '\n' +
+        '⏳ El perfil no se ha extendido. Verifica el pago y autoriza la renovación desde el panel.\n' +
+        '<a href="' + siteUrl + '/#admin">Abrir Panel Admin</a>';
+      break;
+    }
     // 10. SOLICITUD DE DEMO (APK / PERFIL) POR REVENDEDOR
     case 'solicitud_demo': {
       const rvdNom = escHtml(data.vendedor_nombre || 'Revendedor');

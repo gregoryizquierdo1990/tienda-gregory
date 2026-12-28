@@ -1,0 +1,36 @@
+name: Store manual-approval safety
+
+on:
+  pull_request:
+    paths:
+      - 'tienda/**'
+      - 'supabase/migracion_88_autorizacion_manual_entregas.sql'
+      - 'supabase/migracion_89_portal_revendedor_seguro.sql'
+      - 'scripts/test-manual-approval-safety.mjs'
+      - '.github/workflows/manual-approval-safety.yml'
+  push:
+    branches:
+      - feat/portal-revendedor-y-entregas-admin
+    paths:
+      - 'tienda/**'
+      - 'supabase/migracion_88_autorizacion_manual_entregas.sql'
+      - 'supabase/migracion_89_portal_revendedor_seguro.sql'
+      - 'scripts/test-manual-approval-safety.mjs'
+      - '.github/workflows/manual-approval-safety.yml'
+
+jobs:
+  safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          node --check tienda/admin-extra.js
+          node --check tienda/api/notify-event.js
+          node --check tienda/api/conciliar-bdv.js
+          node --check tienda/api/conciliar-binance.js
+      - name: Check inline scripts and manual-approval invariants
+        run: node scripts/test-manual-approval-safety.mjs
