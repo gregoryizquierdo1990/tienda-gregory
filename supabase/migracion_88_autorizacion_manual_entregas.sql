@@ -73,7 +73,9 @@ BEGIN
     'public.conciliar_pedido_binance(text,text,numeric,text,text,text,jsonb)',
     'public.conciliar_pedido_binance_checkout(uuid,text,text,numeric,text,text,text,jsonb)',
     'public.conciliar_pedido_binance_servidor(uuid,uuid,text,text,numeric,text,text,text,jsonb)',
-    'public.verificar_orden_binance_buffer(uuid)'
+    'public.verificar_orden_binance_buffer(uuid)',
+    'public.conciliar_pedido_bdv(text,numeric,text,text,text)',
+    'public.verificar_orden_bdv_buffer(uuid)'
   ] LOOP
     SELECT pg_get_functiondef(v_sig::regprocedure) INTO v_def;
     IF position('PERFORM public._deliver(v_order.id);' in v_def)=0 THEN RAISE EXCEPTION 'No se encontró llamada _deliver en %',v_sig; END IF;
@@ -83,6 +85,8 @@ BEGIN
     v_def := replace(v_def,E'''correo_cuenta'', v_mother_correo,\n    ''clave_cuenta'', v_mother_clave,\n    ''nombre_perfil'', v_prof_nombre,\n    ''pin_perfil'', v_prof_pin',E'''requiere_autorizacion_admin'', true');
     v_def := replace(v_def,E'SET conciliado_por = ''BINANCE_AUTOMATIZADO'',','SET conciliado_at = now(), pagado_at = now(), conciliado_por = ''BINANCE_VERIFICADO'',');
     v_def := replace(v_def,E'SET conciliado_por = ''BINANCE_AUTOMATIZADO'',\n            referencia =','SET conciliado_at = now(), pagado_at = now(), conciliado_por = ''BINANCE_VERIFICADO'',\n            referencia =');
+    v_def := replace(v_def,E'SET conciliado_por = v_banco_tag || ''_AUTOMATIZADO'',',E'SET conciliado_at = now(), pagado_at = now(), conciliado_por = v_banco_tag || ''_VERIFICADO'',');
+    v_def := replace(v_def,E'SET conciliado_por = v_banco || ''_AUTOMATIZADO'',',E'SET conciliado_at = now(), pagado_at = now(), conciliado_por = v_banco || ''_VERIFICADO'',');
     IF position('PERFORM public._deliver(v_order.id);' in v_def)>0 THEN RAISE EXCEPTION 'Persistió autoentrega en %',v_sig; END IF;
     IF position('''clave_cuenta''' in v_def)>0 OR position('''correo_cuenta''' in v_def)>0 THEN RAISE EXCEPTION 'RPC Binance aún devuelve credenciales en %',v_sig; END IF;
     EXECUTE v_def;
