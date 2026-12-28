@@ -51,70 +51,33 @@ async function notifyCustomerTelegram(chatId, text) {
 }
 
 // Emite el comprobante estructurado a Gregory y las credenciales al cliente
-async function sendDeliveryReceipt(result, monto, banco, cleanRef, cleanTel, fechaHoraBanco) {
-  try {
-    const nowStr = new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' });
-    const orderShort = result.order_id ? String(result.order_id).slice(0, 8) : 'OK';
-    const cliNom = result.cliente || 'Cliente';
-    const cliTel = result.telefono || cleanTel || '';
-    const cliRol = result.cliente_rol || (result.es_revendedor ? 'Revendedor Oficial' : 'Cliente Directo');
-    const prodNom = result.producto || 'Suscripción Digital';
-    const usdVal = Number(result.total_usd || 0).toFixed(2);
-    const bsVal = Number(monto || result.monto_bs || 0).toFixed(2);
-    const cEmail = result.correo_cuenta || '';
-    const cPass = result.clave_cuenta || '';
-    const cProf = result.nombre_perfil || '';
-    const cPin = result.pin_perfil || '';
-    const bancoNombre = banco === 'BNC' ? 'Banco Nacional de Crédito (0191)' : (banco === 'BANESCO' ? 'Banesco (0134)' : (banco === 'MERCANTIL' ? 'Mercantil (0105)' : (banco === 'BANCAMIGA' ? 'Bancamiga (0172)' : 'Banco de Venezuela (0102)')));
-    const fhBanco = fechaHoraBanco || nowStr;
-
-    const confirmText = `¡Hola ${cliNom}! 🎉 Confirmamos tu pago de ${prodNom} (${banco} Ref: ${cleanRef}).\n` +
-      `Tus credenciales ya están activas:\n` +
-      (cEmail ? `📧 Correo: ${cEmail}\n` : '') +
-      (cPass ? `🔑 Clave: ${cPass}\n` : '') +
-      (cProf ? `👤 Perfil: ${cProf}\n` : '') +
-      (cPin ? `🔒 PIN: ${cPin}\n` : '') +
-      `¡Que disfrutes tu servicio! ⭐`;
-
-    const msg = `🧾 <b>COMPROBANTE DE CONCILIACIÓN AUTOMÁTICA</b>\n` +
-      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `🆔 <b>Nro. de Orden:</b> <code>#${orderShort}</code>\n` +
-      `🏦 <b>Banco Involucrado:</b> <b>${bancoNombre}</b>\n` +
-      `🔢 <b>Nro. de Referencia:</b> <code>${cleanRef}</code>\n` +
-      `💵 <b>Monto Recibido:</b> <b>Bs. ${bsVal}</b> (<b>$${usdVal} USD</b>)\n` +
-      `⏰ <b>Fecha y Hora (Banco):</b> ${fhBanco}\n` +
-      `🛒 <b>Producto / Servicio:</b> <b>${prodNom}</b>\n` +
-      `👤 <b>Usuario Involucrado:</b> <b>${cliNom}</b> [<b>${cliRol}</b>]\n` +
-      `📱 <b>Teléfono de Origen:</b> <code>${cleanTel || (cliTel ? String(cliTel).replace(/\D/g, '') : 'No detectado')}</code>\n` +
-      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `🔑 <b>Credenciales Entregadas:</b>\n` +
-      (cEmail ? `📧 <b>Correo:</b> <code>${cEmail}</code>\n` : '') +
-      (cPass ? `🔑 <b>Clave:</b> <code>${cPass}</code>\n` : '') +
-      (cProf ? `👤 <b>Perfil:</b> <code>${cProf}</code>\n` : '') +
-      (cPin ? `🔒 <b>PIN:</b> <code>${cPin}</code>\n` : '') +
-      `\n📝 <b>Mensaje listo para copiar:</b>\n` +
-      `<code>${confirmText}</code>\n` +
-      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      `⚡ <i>Pago validado por coincidencia (margen 24h) y liberado de forma automática en la tienda.</i>`;
-
-    // Si el cliente tiene vinculado su Telegram, entregarle sus credenciales de inmediato por Bot Diego
-    if (result.telegram_chat_id) {
-      const clientMsg = `🎉 <b>¡PAGO VERIFICADO CON ÉXITO (${banco})!</b>\n\n` +
-        `Tu compra de <b>${prodNom}</b> ha sido validada y entregada al instante.\n\n` +
-        `📱 <b>Datos de acceso activados:</b>\n` +
-        (cEmail ? `📧 <b>Correo:</b> <code>${cEmail}</code>\n` : '') +
-        (cPass ? `🔑 <b>Clave:</b> <code>${cPass}</code>\n` : '') +
-        (cProf ? `👤 <b>Perfil:</b> <code>${cProf}</code>\n` : '') +
-        (cPin ? `🔒 <b>PIN:</b> <code>${cPin}</code>\n` : '') +
-        `\n✅ Tus credenciales también quedan respaldadas en <b>Mi Portal</b> en nuestra tienda web.\n\n¡Gracias por preferirnos!`;
-
-      await notifyCustomerTelegram(result.telegram_chat_id, clientMsg);
-    }
-
-    await notifyGregoryTelegram(msg);
-  } catch (err) {
-    console.error('Error generando comprobante de conciliación:', err);
-  }
+// Notifica únicamente al administrador que el pago fue conciliado.
+// Las credenciales quedan ocultas hasta que Gregory autorice la entrega en el panel.
+async function sendPaymentVerifiedNotice(result, monto, banco, cleanRef, cleanTel, fechaHoraBanco) {
+  const safe = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const orderShort = safe(result.order_id ? String(result.order_id).slice(0, 8) : 'N/D');
+  const client = safe(result.cliente || 'Cliente');
+  const product = safe(result.producto || 'Servicio digital');
+  const usd = Number(result.total_usd || 0).toFixed(2);
+  const bs = Number(monto || result.monto_bs || 0).toFixed(2);
+  const ref = safe(cleanRef || result.referencia || 'N/D');
+  const phone = safe(cleanTel || result.telefono || 'No detectado');
+  const bank = safe(banco || result.banco || 'BDV');
+  const when = safe(fechaHoraBanco || new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' }));
+  const msg = [
+    '<b>💳 PAGO MÓVIL VERIFICADO — PENDIENTE DE AUTORIZACIÓN</b>',
+    '━━━━━━━━━━━━━━━━━━━━',
+    '🆔 <b>Pedido:</b> <code>#' + orderShort + '</code>',
+    '🏦 <b>Banco:</b> ' + bank,
+    '🔢 <b>Referencia:</b> <code>' + ref + '</code>',
+    '💵 <b>Monto:</b> Bs. ' + bs + ' ($' + usd + ' USD)',
+    '👤 <b>Cliente:</b> ' + client,
+    '📺 <b>Servicio:</b> ' + product,
+    '📱 <b>Teléfono origen:</b> <code>' + phone + '</code>',
+    '⏰ <b>Fecha/hora:</b> ' + when,
+    '⏳ El pago quedó conciliado. No se entregaron credenciales; requiere autorización manual desde el panel.'
+  ].join('\\n');
+  await notifyGregoryTelegram(msg);
 }
 
 // Detecta si una cadena es una variable literal sin expandir de MacroDroid o similar
@@ -335,8 +298,8 @@ export default async function handler(req, res) {
         body: JSON.stringify({ p_order_id: orderId })
       });
       if (!match?.matched) return res.status(200).json({ ok: true, matched: false, result: match || null });
-      await sendDeliveryReceipt(match, match.monto_bs, match.banco || 'BDV', match.referencia, match.telefono, null);
-      return res.status(200).json({ ok: true, matched: true, message: 'Comprobante de conciliación despachado.' });
+      await sendPaymentVerifiedNotice(match, match.monto_bs, match.banco || 'BDV', match.referencia, match.telefono, null);
+      return res.status(200).json({ ok: true, matched: true, message: 'Pago conciliado. La entrega queda pendiente de autorización administrativa.' });
     }
 
     // ACCIÓN ADMINISTRATIVA: Liberar perfiles específicos solicitados por Gregory
@@ -664,13 +627,13 @@ export default async function handler(req, res) {
         ? `${parsedInfo?.fechaBanco || 'Hoy'} ${parsedInfo?.horaBanco || ''}`.trim()
         : null;
 
-      await sendDeliveryReceipt(result, monto, banco, cleanRef, cleanTel, fechaHoraBanco);
+      await sendPaymentVerifiedNotice(result, monto, banco, cleanRef, cleanTel, fechaHoraBanco);
 
       return res.status(200).json({
         ok: true,
-        action: 'delivered',
+        action: 'payment_verified_pending_admin',
         banco,
-        message: 'Pedido conciliado y entregado automáticamente.',
+        message: 'Pago conciliado. La entrega queda pendiente de autorización administrativa.',
         data: result
       });
     } else {
