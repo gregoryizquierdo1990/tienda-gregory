@@ -417,6 +417,106 @@ ${notas ? `📝 <b>Notas:</b> ${notas}\n` : ''}━━━━━━━━━━━
       break;
     }
 
+    // Solicitud de renovación: informar al administrador sin anunciar activación ni incluir credenciales.
+    case 'renovacion_pendiente_autorizacion': {
+      const operacion = escHtml(data.operacion || 'Solicitud de renovación');
+      const prod = escHtml(data.producto || data.servicio || 'Servicio Digital');
+      const nom = escHtml(data.cliente || 'Cliente');
+      const metodo = escHtml(data.metodo || 'No indicado');
+      const monto = Number(data.total_usd || 0).toFixed(2);
+      const orderId = escHtml(data.order_id ? String(data.order_id).slice(0, 8) : 'N/D');
+      const actual = escHtml(data.vence_actual || 'No indicado');
+      const previsto = escHtml(data.nuevo_vencimiento_pendiente || 'Pendiente');
+      plainMsg = 'RENOVACIÓN PENDIENTE DE AUTORIZACIÓN #' + orderId + ': ' + prod + ', ' + nom + ', 
+      const operacion = escHtml(data.operacion || data.tipo_operacion || 'Compra Instantánea');
+      const prod = escHtml(data.producto || data.servicio || 'Suscripción Digital');
+      const nom = escHtml(data.cliente || data.nombre || 'Cliente');
+      const correo = escHtml(data.correo || data.email || 'No especificado');
+      const rol = data.es_revendedor ? 'Revendedor Oficial' : 'Cliente Directo';
+      const usd = Number(data.total_usd || data.monto_usd || 0).toFixed(2);
+      const saldoRestante = Number(data.saldo_restante != null ? data.saldo_restante : (data.zeny_balance || 0)).toFixed(2);
+      const perfil = escHtml(data.perfil || data.nombre_perfil || '');
+      const pin = escHtml(data.pin || '');
+      const cuentaMadre = escHtml(data.cuenta_madre || data.correo_cuenta || '');
+      const vencimiento = escHtml(data.nuevo_vencimiento || data.vence || '');
+      const ordId = escHtml(data.order_id ? String(data.order_id).slice(0, 8) : 'OK');
+      const datosAct = escHtml(data.datos_activacion || '');
+
+      plainMsg = `⚡ ¡DESPACHO AUTOMÁTICO ZENY! [${operacion}] ${prod} - $${usd} USD. Destinatario: ${nom} (${rol}). Saldo rest: $${saldoRestante} ZP.`;
+      htmlMsg = `⚡ <b>¡DESPACHO AUTOMÁTICO CON BILLETERA ZENY!</b>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏷️ <b>Operación:</b> <b>${operacion}</b>
+👤 <b>Destinatario:</b> <b>${nom}</b> (<b>${rol}</b>)
+📱 <b>WhatsApp:</b> ${waLink ? `<a href="${waLink}">+${cleanPhone}</a>` : 'No registrado'}
+✉️ <b>Correo:</b> <code>${correo}</code>
+📺 <b>Servicio / Producto:</b> <b>${prod}</b>
+${perfil ? `👤 <b>Perfil:</b> <code>${perfil}</code>\n` : ''}${pin ? `🔒 <b>PIN:</b> <code>${pin}</code>\n` : ''}${cuentaMadre ? `📧 <b>Cuenta:</b> <code>${cuentaMadre}</code>\n` : ''}${vencimiento ? `📅 <b>Vencimiento (+30d):</b> <code>${vencimiento}</code>\n` : ''}${datosAct ? `📝 <b>Datos:</b> <code>${datosAct}</code>\n` : ''}━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💰 <b>Monto Descontado:</b> <b>$${usd} ZP (USD)</b>
+💳 <b>Saldo Zeny Restante:</b> <b>$${saldoRestante} ZP</b>
+🆔 <b>Pedido ID:</b> <code>#${ordId}</code>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✅ <i>Despachado y entregado automáticamente. 0 segundos sin conciliación manual.</i>
+👉 <a href="${siteUrl}/#admin">Ver en Panel Admin</a>`;
+      break;
+    }
+
+    // 10. SOLICITUD DE DEMO (APK / PERFIL) POR REVENDEDOR
+    case 'solicitud_demo': {
+      const rvdNom = escHtml(data.vendedor_nombre || 'Revendedor');
+      const cliNom = escHtml(data.cliente_nombre || 'Cliente');
+      const srv = escHtml(data.servicio_nombre || 'Servicio');
+      const tipoLabel = data.tipo === 'apk' ? '📱 Aplicación APK' : '📺 Perfil / Pantalla';
+      const dur = `${Number(data.duracion_valor || 24)} ${escHtml(data.duracion_unidad || 'horas')}`;
+      const notas = escHtml(data.notas || '');
+
+      plainMsg = `🎁 ¡SOLICITUD DE DEMO! ${rvdNom} pide ${srv} (${dur}) para ${cliNom}.`;
+      htmlMsg = `🎁 <b>¡NUEVA SOLICITUD DE DEMO!</b>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🤝 <b>Revendedor:</b> <b>${rvdNom}</b>
+👤 <b>Cliente:</b> <b>${cliNom}</b>
+📱 <b>WhatsApp Cliente:</b> ${waLink ? `<a href="${waLink}">+${cleanPhone}</a>` : 'No registrado'}
+🏷️ <b>Tipo:</b> ${tipoLabel}
+📦 <b>Servicio:</b> <b>${srv}</b>
+⏱️ <b>Duración Solicitada:</b> <b>${dur}</b>
+${notas ? `📝 <b>Notas:</b> ${notas}\n` : ''}━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+👉 <a href="${siteUrl}/#admin/demos">Aprobar y entregar Demo en Panel Admin</a>`;
+      break;
+    }
+
+    default: {
+      plainMsg = `🔔 Aviso: ${JSON.stringify(data).slice(0, 200)}`;
+      htmlMsg = `🔔 <b>AVISO DEL SISTEMA</b><br><code>${escHtml(JSON.stringify(data, null, 2))}</code>`;
+      break;
+    }
+  }
+
+  try {
+    const botKey = 'milos';
+    const tagKey = EVENT_TAGS[type] ? type : 'aviso';
+    htmlMsg = tagMessage(tagKey, htmlMsg, true);
+    plainMsg = tagMessage(tagKey, plainMsg, false);
+    const resNotify = await sendAll(kind, plainMsg, htmlMsg, null, botKey);
+    return res.json({ ok: true, bot: botKey, ...resNotify });
+  } catch (err) {
+    console.error('Error enviando notificación Telegram/Push:', err);
+    return res.status(500).json({ error: err.message });
+  }
+}
+ + monto + ' USD, método ' + metodo + '.';
+      htmlMsg = `🔄 <b>RENOVACIÓN PENDIENTE DE AUTORIZACIÓN</b>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🆔 <b>Pedido:</b> <code>#${orderId}</code>
+👤 <b>Cliente:</b> ${nom}
+📺 <b>Servicio:</b> ${prod}
+💳 <b>Método:</b> ${metodo}
+💵 <b>Monto:</b> ${monto} USD
+📅 <b>Vencimiento actual:</b> ${actual}
+🕓 <b>Vencimiento previsto:</b> ${previsto}
+⏳ El perfil no se ha extendido. Verifica el pago y autoriza la renovación desde el panel.
+👉 <a href="${siteUrl}/#admin">Abrir Panel Admin</a>`;
+      break;
+    }
+
     // 14. DESPACHO AUTOMÁTICO CON BILLETERA ZENY (SIN CONCILIACIÓN MANUAL)
     case 'despacho_automatico_zeny': {
       const operacion = escHtml(data.operacion || data.tipo_operacion || 'Compra Instantánea');
