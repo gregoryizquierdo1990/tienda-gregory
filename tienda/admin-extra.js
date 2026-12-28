@@ -1476,11 +1476,11 @@ const EXTRA = {
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:16px">
         <div class="card" style="background:rgba(234,179,8,.08);border:1.5px solid rgba(234,179,8,.35)">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <span class="mut" style="font-size:.76rem">🟡 Pendientes de Conciliación</span>
+            <span class="mut" style="font-size:.76rem">🟡 Pendientes de autorización</span>
             <span style="font-size:1.4rem">🛒</span>
           </div>
           <div style="font-size:1.7rem;font-weight:900;color:#fde047;margin:4px 0">${pendCount}</div>
-          <span class="mut" style="font-size:.72rem">${pendCount ? 'Requieren entrega / revisión' : 'Todo conciliado al día'}</span>
+          <span class="mut" style="font-size:.72rem">${pendCount ? 'Pago por verificar o entrega por autorizar' : 'Todo conciliado al día'}</span>
         </div>
 
         <div class="card" style="background:rgba(255,183,3,.08);border:1.5px solid rgba(255,183,3,.35)">
@@ -1532,7 +1532,7 @@ const EXTRA = {
         </div>
 
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <button class="g" id="btnSyncBinancePay" type="button" style="padding:7px 13px;font-size:.78rem;font-weight:700;color:#f0b90b;border-color:rgba(240,185,11,.4);background:rgba(240,185,11,.1);display:inline-flex;align-items:center;gap:6px" title="Sincronizar y auto-conciliar pagos recientes de Binance Pay">
+          <button class="g" id="btnSyncBinancePay" type="button" style="padding:7px 13px;font-size:.78rem;font-weight:700;color:#f0b90b;border-color:rgba(240,185,11,.4);background:rgba(240,185,11,.1);display:inline-flex;align-items:center;gap:6px" title="Verificar pagos recientes de Binance Pay; la entrega siempre requiere autorización manual">
             🟡 Sincronizar Binance Pay
           </button>
           <div style="flex:1;min-width:240px;max-width:380px">
@@ -1587,7 +1587,9 @@ const EXTRA = {
 
                 let statusBadge = '';
                 if (o.estado === 'pendiente') {
-                  statusBadge = '<span class="pill" style="background:rgba(234,179,8,.18);color:#fde047;border-color:rgba(234,179,8,.4);font-weight:800">🟡 Pendiente</span>';
+                  statusBadge = (o.conciliado_at || o.pagado_at)
+                    ? '<span class="pill" style="background:rgba(56,189,248,.18);color:#38bdf8;border-color:rgba(56,189,248,.4);font-weight:800">🔵 Pago verificado · Autorizar entrega</span>'
+                    : '<span class="pill" style="background:rgba(234,179,8,.18);color:#fde047;border-color:rgba(234,179,8,.4);font-weight:800">🟡 Pendiente de pago</span>';
                 } else if (isCredit) {
                   statusBadge = '<span class="pill" style="background:rgba(255,183,3,.18);color:#ffb703;border-color:rgba(255,183,3,.4);font-weight:800">💳 A Crédito</span>';
                 } else if (o.estado === 'entregado') {
@@ -1829,7 +1831,7 @@ const EXTRA = {
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Error al conectar con Binance');
           if (data.matchedCount > 0) {
-            toast(`⚡ ¡${data.matchedCount} pedido(s) de Binance Pay conciliados y entregados automáticamente!`);
+            toast(`Pago verificado en ${data.matchedCount} pedido(s) de Binance Pay. Todos siguen pendientes de autorización manual de entrega.`);
             render(true);
           } else {
             toast(`🟡 Binance sincronizado (${data.transactionsReceived || 0} transacciones analizadas). No hay pedidos pendientes por conciliar.`);
