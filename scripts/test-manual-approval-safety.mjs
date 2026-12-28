@@ -33,7 +33,7 @@ assert.match(html, /renovacion_pendiente_autorizacion/);
 assert.doesNotMatch(html, /Servicio activado al instante|liberará automáticamente/);
 
 assert.match(admin, /Pago verificado · Autorizar entrega/);
-assert.match(admin, /pendiente de autorización manual de entrega/);
+assert.match(admin, /pendientes? de autorización manual de entrega/);
 
 const zenyStart = notify.indexOf("case 'pago_zeny_pendiente_autorizacion'");
 const renewalStart = notify.indexOf("case 'renovacion_pendiente_autorizacion'");
