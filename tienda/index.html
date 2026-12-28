@@ -3947,23 +3947,26 @@ function isMaintenanceActive(){
 
 function renderMaintenanceView(){
   document.body.classList.remove('is-admin');
+  document.querySelector('header')?.classList.add('hide');
   S.view = 'maintenance';
   try { if(facetDlg && facetDlg.open) facetDlg.close(); } catch(e){}
   try { if(checkoutDlg && checkoutDlg.open) checkoutDlg.close(); } catch(e){}
-  const msg = S.settings?.maintenance_mode?.message || 'Estamos realizando mejoras y actualizaciones en nuestra plataforma. Volvemos muy pronto.';
-  const tel = (S.settings.negocio?.telefono || '584242809333').replace(/\D/g, '');
-  const waUrl = `https://wa.me/${tel}?text=${encodeURIComponent('Hola! Veo la tienda en mantenimiento y necesito asistencia urgente.')}`;
+  const waUrl = `https://wa.me/584242809333?text=${encodeURIComponent('Hola! Veo la tienda en mantenimiento y quiero hacer una consulta o compra rápida.')}`;
   app.innerHTML = `
-    <div style="min-height:76vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center">
-      <div style="max-width:520px;width:100%;background:rgba(13,29,54,.92);border:1.5px solid rgba(250,204,21,.45);border-radius:24px;padding:38px 26px;box-shadow:0 24px 64px rgba(0,0,0,.65)">
-        <div style="font-size:3.6rem;margin-bottom:12px">🛠️</div>
-        <h2 style="margin:0 0 10px;color:#fde047;font-size:1.55rem">Tienda en Mantenimiento</h2>
-        <p style="color:#cbd5e1;font-size:.95rem;line-height:1.55;margin:0 0 22px">${esc(msg)}</p>
-        <div style="background:rgba(3,8,18,.75);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:12px;font-size:.8rem;color:#94a3b8;margin-bottom:22px">
-          El acceso para <b>clientes y revendedores</b> está temporalmente pausado mientras culminamos los ajustes.
+    <div style="position:fixed;inset:0;z-index:9999;background:#ffffff;color:#0f172a;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;overflow:auto">
+      <div style="max-width:620px;width:100%">
+        <div style="font-size:4.2rem;margin-bottom:14px">🛠️</div>
+        <h1 style="margin:0 0 14px;color:#0f172a;font-size:clamp(1.75rem,4.5vw,2.6rem);font-weight:800;line-height:1.15">
+          Estamos en mantenimiento, volvemos pronto
+        </h1>
+        <p style="color:#475569;font-size:1.08rem;line-height:1.5;margin:0 0 24px">
+          Para consultas, dudas y compras rápidas comunícate al:
+        </p>
+        <div style="font-size:clamp(1.6rem,4vw,2.3rem);font-weight:800;color:#0f172a;letter-spacing:1px;margin-bottom:22px">
+          <a href="tel:04242809333" style="color:#0f172a;text-decoration:none">📞 04242809333</a>
         </div>
-        <a href="${waUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:12px;background:#25D366;color:#fff;text-decoration:none;font-weight:800;font-size:.88rem">
-          📲 Contactar Soporte por WhatsApp
+        <a href="${waUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:13px 24px;border-radius:12px;background:#25D366;color:#ffffff;text-decoration:none;font-weight:800;font-size:1rem;box-shadow:0 8px 20px rgba(37,211,102,.3)">
+          📲 Escribir por WhatsApp (04242809333)
         </a>
       </div>
     </div>
@@ -3972,6 +3975,7 @@ function renderMaintenanceView(){
 
 function home(){
   if(isMaintenanceActive()) return renderMaintenanceView();
+  document.querySelector('header')?.classList.remove('hide');
   document.body.classList.remove('is-admin');
   S.view='home';
   const tel = (S.settings.negocio?.telefono||'').replace(/\D/g,'');
@@ -10859,6 +10863,7 @@ async function admin(t, opts = {}){
   }
   localStorage.setItem('gi_admin_mode', S.adminViewMode);
   if(facetDlg && facetDlg.open) facetDlg.close();
+  document.querySelector('header')?.classList.remove('hide');
   document.body.classList.add('is-admin'); S.view='admin'; S.t=t;
   const tabs = [...Object.keys(TABLES), ...Object.keys(EXTRA)];
   const tabInfo = getTabInfo(t);
