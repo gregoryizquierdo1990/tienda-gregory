@@ -15,14 +15,18 @@ BEGIN
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Ancla _deliver no coincide'; END IF;
   IF position('pagado_at = coalesce(pagado_at, now())' in v_def)=0 THEN RAISE EXCEPTION 'No se encontró pagado_at en _deliver'; END IF;
   v_def := replace(v_def,'pagado_at = coalesce(pagado_at, now())','pagado_at = CASE WHEN coalesce(o.referencia, '''') ILIKE ''%CRÉDITO%'' THEN pagado_at ELSE coalesce(pagado_at, now()) END');
-  EXECUTE replace(v_def,v_old,v_new);
+  v_def := replace(v_def,v_old,v_new);
+  IF position('IF NOT public.is_admin()' in v_def)=0 THEN RAISE EXCEPTION 'Falta barrera administrativa en _deliver'; END IF;
+  EXECUTE v_def;
   REVOKE ALL ON FUNCTION public._deliver(uuid) FROM PUBLIC, anon, authenticated;
 
   -- Zeny: retener saldo y reservar inventario sin autoentrega.
   SELECT pg_get_functiondef('public.create_order(uuid,uuid,text,numeric,jsonb,boolean,uuid)'::regprocedure) INTO v_def;
   v_old := E'  -- ENTREGA AUTOMÁTICA: si paga 100% con Zeny y no es cuotas\n  if not p_es_cuotas and z >= v_order_total and v_order_total > 0 then\n    perform public._deliver(o);\n  end if;\n';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Ancla autoentrega Zeny no coincide'; END IF;
-  EXECUTE replace(v_def,v_old,E'  -- La entrega queda pendiente de autorización administrativa.\n');
+  v_def := replace(v_def,v_old,E'  -- La entrega queda pendiente de autorización administrativa.\n');
+  IF position('public._deliver(o)' in v_def)>0 THEN RAISE EXCEPTION 'create_order aún autoentrega'; END IF;
+  EXECUTE v_def;
 
   -- Crédito de revendedor: reservar perfil y cupo, sin activar fechas ni exponer credenciales.
   SELECT pg_get_functiondef('public.comprar_producto_credito_revendedor(uuid,jsonb,text)'::regprocedure) INTO v_def;
@@ -66,6 +70,8 @@ BEGIN
   v_old := E'  );\nend $function$';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró cierre de INSERT installments'; END IF;
   v_def := replace(v_def,v_old,E'  );\n  END IF;\nend $function$');
+  IF position('IF NOT EXISTS (SELECT 1 FROM public.installments WHERE order_id = p_order)' in v_def)=0 THEN RAISE EXCEPTION 'No se protegió la cuota duplicada'; END IF;
+  IF position('set vence = f_vence' in v_def)>0 THEN RAISE EXCEPTION 'deliver_order_credit aún sobrescribe vencimiento del servicio'; END IF;
   EXECUTE v_def;
 
   -- Binance: conciliar y registrar pago, pero no entregar ni devolver secretos.
@@ -89,7 +95,9 @@ BEGIN
     v_def := replace(v_def,E'SET conciliado_por = v_banco_tag || ''_AUTOMATIZADO'',',E'SET conciliado_at = now(), pagado_at = now(), conciliado_por = v_banco_tag || ''_VERIFICADO'',');
     v_def := replace(v_def,E'SET conciliado_por = v_banco || ''_AUTOMATIZADO'',',E'SET conciliado_at = now(), pagado_at = now(), conciliado_por = v_banco || ''_VERIFICADO'',');
     IF position('PERFORM public._deliver(v_order.id);' in v_def)>0 THEN RAISE EXCEPTION 'Persistió autoentrega en %',v_sig; END IF;
-    IF position('''clave_cuenta''' in v_def)>0 OR position('''correo_cuenta''' in v_def)>0 THEN RAISE EXCEPTION 'RPC Binance aún devuelve credenciales en %',v_sig; END IF;
+    IF position('''clave_cuenta''' in v_def)>0 OR position('''correo_cuenta''' in v_def)>0 THEN RAISE EXCEPTION 'RPC de conciliación aún devuelve credenciales en %',v_sig; END IF;
+    IF v_sig LIKE '%binance%' AND position('BINANCE_VERIFICADO' in v_def)=0 THEN RAISE EXCEPTION 'Binance no marca pago verificado en %',v_sig; END IF;
+    IF v_sig LIKE '%bdv%' AND position('_VERIFICADO' in v_def)=0 THEN RAISE EXCEPTION 'BDV no marca pago verificado en %',v_sig; END IF;
     EXECUTE v_def;
   END LOOP;
 END;
