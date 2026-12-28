@@ -150,4 +150,6 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.my_reseller_clients_v2() FROM PUBLIC, anon;
+-- Deshabilitar el RPC histórico: filtraba por nombre de vendedor y podía cruzar datos.
+REVOKE ALL ON FUNCTION public.my_reseller_clients() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.my_reseller_clients_v2() TO authenticated;
