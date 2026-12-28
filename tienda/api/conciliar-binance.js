@@ -24,27 +24,6 @@ async function notifyGregoryTelegram(text) {
   }
 }
 
-// Entrega credenciales y avisos oficiales al cliente por Telegram
-async function notifyCustomerTelegram(chatId, text) {
-  if (!chatId) return;
-  try {
-    const token = (await getSecret('telegram_milos_bot_token')) || (await getSecret('telegram_token')) || process.env.TELEGRAM_MILOS_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
-    if (!token) { console.error('TELEGRAM_BOT_TOKEN no configurado'); return; }
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: String(chatId),
-        text,
-        parse_mode: 'HTML'
-      })
-    });
-  } catch (err) {
-    console.error('Error enviando credenciales a cliente por Milos:', err);
-  }
-}
-
-// Emite el comprobante estructurado a Gregory y las credenciales al cliente
 // Notifica al administrador que el pago fue conciliado. Nunca envía credenciales ni mensajes al cliente.
 async function sendBinancePaymentNotice(result) {
   const safe = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
