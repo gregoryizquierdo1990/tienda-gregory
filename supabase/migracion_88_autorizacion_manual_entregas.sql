@@ -120,10 +120,6 @@ BEGIN
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró INSERT de orden crédito de renovación'; END IF;
   v_def := replace(v_def,v_old,v_new);
 
-  v_old := E'      ''estado'', ''entregado'',\n      ''order_id'', v_order_id,\n      ''nuevo_vencimiento'', v_next_vence,';
-  v_new := E'      ''estado'', ''pendiente_autorizacion'',\n      ''order_id'', v_order_id,\n      ''vence_actual'', v_cur_vence,\n      ''nuevo_vencimiento_pendiente'', v_next_vence,';
-  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró respuesta crédito de renovación'; END IF;
-  v_def := replace(v_def,v_old,v_new);
   v_def := replace(v_def,'Suscripción renovada a crédito exitosamente por 30 días. Deuda registrada a 7 días.','Solicitud de renovación a crédito recibida. Espera autorización administrativa.');
 
   -- La renovación bancaria ya crea una orden pendiente; el admin autoriza después de verificar.
