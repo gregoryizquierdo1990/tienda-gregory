@@ -80,6 +80,14 @@ BEGIN
   IF position('set vence = f_vence' in v_def)>0 THEN RAISE EXCEPTION 'deliver_order_credit aún sobrescribe vencimiento del servicio'; END IF;
   EXECUTE v_def;
 
+  -- Rechazar/cancelar una renovación pendiente no debe liberar el perfil que ya estaba vendido.
+  SELECT pg_get_functiondef('public._close_order(uuid,text)'::regprocedure) INTO v_def;
+  v_old := E'    where id = o.profile_id and estado in (''reservado'', ''vendido'');';
+  v_new := E'    where id = o.profile_id and estado = ''reservado'';';
+  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró liberación de perfil en _close_order'; END IF;
+  v_def := replace(v_def,v_old,v_new);
+  EXECUTE v_def;
+
   -- Renovar solo perfiles vinculados al usuario por UUID; nunca por coincidencia de nombres.
   SELECT pg_get_functiondef('public.renovar_suscripcion_perfil(uuid,text,uuid,text)'::regprocedure) INTO v_def;
   v_start := position('  if not v_is_adm and not (' in v_def);
