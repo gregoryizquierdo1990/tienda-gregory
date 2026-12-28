@@ -63,6 +63,12 @@ BEGIN
   v_old := E'  -- Actualizar orden para indicar crédito y fecha límite de pago\n  update public.orders\n  set vence = f_vence,\n      proximo_pago = f_vence,\n      referencia = ''[CRÉDITO] Vence '' || f_vence::text || '' ($'' || o.total_usd::text || '' USD)''\n  where id = p_order;\n\n';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró sobrescritura de vencimiento en deliver_order_credit'; END IF;
   v_def := replace(v_def,v_old,'');
+  v_old := E'  from public.installments\n  where (customer_id = v_seller_id or reseller_id = v_seller_id)\n    and estado in (''pendiente'', ''en_revision'', ''vencida'');';
+  v_new := E'  from public.installments\n  where (customer_id = v_seller_id or reseller_id = v_seller_id)\n    and order_id <> p_order\n    and estado in (''pendiente'', ''en_revision'', ''vencida'');';
+  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró cálculo de cupo en deliver_order_credit'; END IF;
+  v_def := replace(v_def,v_old,v_new);
+  v_def := replace(v_def,'v_seller_id := coalesce(p_reseller_id, o.customer_id);','v_seller_id := coalesce(p_reseller_id, o.vendedor_id, o.customer_id);');
+
   v_old := E'  -- Insertar la cuenta por cobrar en installments para restar cupo inmediatamente\n  insert into public.installments(';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró inserción installments en deliver_order_credit'; END IF;
   v_new := E'  -- Actualizar la cuota reservada si existe; de lo contrario crearla.\n  UPDATE public.installments\n  SET reseller_id = v_seller_id, fecha_vencimiento = f_vence,\n      referencia = ''[CRÉDITO REVENDEDOR] Plazo '' || v_dias::text || ''d - Pedido '' || left(p_order::text, 8)\n  WHERE order_id = p_order AND numero_cuota = 1;\n  IF NOT EXISTS (SELECT 1 FROM public.installments WHERE order_id = p_order) THEN\n  insert into public.installments(';
@@ -72,6 +78,58 @@ BEGIN
   v_def := replace(v_def,v_old,E'  );\n  END IF;\nend $function$');
   IF position('IF NOT EXISTS (SELECT 1 FROM public.installments WHERE order_id = p_order)' in v_def)=0 THEN RAISE EXCEPTION 'No se protegió la cuota duplicada'; END IF;
   IF position('set vence = f_vence' in v_def)>0 THEN RAISE EXCEPTION 'deliver_order_credit aún sobrescribe vencimiento del servicio'; END IF;
+  EXECUTE v_def;
+
+  -- Renovaciones: Zeny y crédito también esperan autorización manual.
+  SELECT pg_get_functiondef('public.renovar_suscripcion_perfil(uuid,text,uuid,text)'::regprocedure) INTO v_def;
+  IF position('v_seller_name text;' in v_def)=0 THEN RAISE EXCEPTION 'No se encontró declaración de vendedor en renovar_suscripcion_perfil'; END IF;
+  v_def := replace(v_def,'  v_seller_name text;','  v_seller_name text;\n  v_ledger_id uuid;');
+
+  -- Zeny queda retenido, asociado a la orden y se descuenta solo al aprobar la entrega.
+  v_old := E'    insert into zeny_ledger (customer_id, tipo, monto, estado, referencia)\n    values (v_user_id, ''compra'', -v_precio, ''aprobado'', ''Renovación +30d '' || v_srv_nom || '' ('' || coalesce(v_cli_nom, ''P1'') || '')'');';
+  v_new := E'    insert into zeny_ledger (customer_id, tipo, monto, estado, referencia)\n    values (v_user_id, ''compra'', -v_precio, ''pendiente'', ''Renovación +30d '' || v_srv_nom || '' ('' || coalesce(v_cli_nom, ''P1'') || '')'')\n    returning id into v_ledger_id;';
+  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró retención Zeny de renovación'; END IF;
+  v_def := replace(v_def,v_old,v_new);
+
+  -- No activar perfil ni marcar como entregada la orden antes del visto bueno.
+  v_old := E'    update profiles_inventory set\n      vence = v_next_vence,\n      estado = ''vendido'',\n      vendedor_id = coalesce(vendedor_id, v_user_id),\n      vendedor = coalesce(vendedor, v_seller_name),\n      no_renueva = false,\n      no_renueva_reportado_at = null,\n      no_renueva_motivo = null\n    where id = p_profile_id;';
+  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró actualización de perfil en renovación'; END IF;
+  v_def := replace(v_def,v_old,'    -- La vigencia del perfil no cambia hasta la autorización administrativa.');
+
+  -- Orden Zeny pendiente, sin fechas de activación ni factura anticipada.
+  v_old := E'      ''entregado'',\n      ''[RENOVACIÓN ZENY] '' || v_srv_nom || '' - '' || coalesce(v_cli_nom, ''Cliente'') || '' (Mismas Credenciales)'',\n      v_next_vence,\n      v_next_vence,\n      now()\n    ) returning id into v_order_id;';
+  v_new := E'      ''pendiente'',\n      ''[RENOVACIÓN ZENY] '' || v_srv_nom || '' - '' || coalesce(v_cli_nom, ''Cliente'') || '' (Mismas Credenciales)'',\n      NULL,\n      NULL,\n      NULL\n    ) returning id into v_order_id;\n\n    UPDATE public.zeny_ledger SET order_id = v_order_id WHERE id = v_ledger_id;';
+  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró INSERT de orden Zeny de renovación'; END IF;
+  v_def := replace(v_def,v_old,v_new);
+
+  -- Eliminar emisión anticipada de factura en ambos métodos; _deliver la crea al aprobar.
+  v_old := E'    insert into public.invoices (order_id, customer_id, total_usd, total_bs, tasa_bs, estado)\n    values (v_order_id, coalesce(v_assigned_cli, v_user_id), v_precio, round(v_precio * v_bcv, 2), v_bcv, ''emitida'')\n    on conflict (order_id) do nothing;\n';
+  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontraron facturas anticipadas de renovación'; END IF;
+  v_def := replace(v_def,v_old,'');
+
+  -- Respuesta de renovación Zeny: pago reservado, servicio aún no extendido.
+  v_old := E'      ''estado'', ''entregado'',\n      ''order_id'', v_order_id,\n      ''nuevo_vencimiento'', v_next_vence,';
+  v_new := E'      ''estado'', ''pendiente_autorizacion'',\n      ''order_id'', v_order_id,\n      ''vence_actual'', v_cur_vence,\n      ''nuevo_vencimiento_pendiente'', v_next_vence,';
+  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró respuesta Zeny de renovación'; END IF;
+  v_def := replace(v_def,v_old,v_new);
+  v_def := replace(v_def,'Suscripción renovada exitosamente por 30 días con saldo Zeny.','Pago Zeny reservado. La renovación espera autorización del administrador.');
+
+  -- Crédito: no extender perfil ni entregar; conservar la cuota como reserva de cupo.
+  v_old := E'      ''entregado'',\n      ''[RENOVACIÓN CRÉDITO] '' || v_srv_nom || '' - '' || coalesce(v_cli_nom, ''Cliente'') || '' (Mismas Credenciales)'',\n      v_next_vence,\n      v_next_vence,\n      now()\n    ) returning id into v_order_id;';
+  v_new := E'      ''pendiente'',\n      ''[RENOVACIÓN CRÉDITO] '' || v_srv_nom || '' - '' || coalesce(v_cli_nom, ''Cliente'') || '' (Mismas Credenciales)'',\n      NULL,\n      NULL,\n      NULL\n    ) returning id into v_order_id;';
+  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró INSERT de orden crédito de renovación'; END IF;
+  v_def := replace(v_def,v_old,v_new);
+
+  v_old := E'      ''estado'', ''entregado'',\n      ''order_id'', v_order_id,\n      ''nuevo_vencimiento'', v_next_vence,';
+  v_new := E'      ''estado'', ''pendiente_autorizacion'',\n      ''order_id'', v_order_id,\n      ''vence_actual'', v_cur_vence,\n      ''nuevo_vencimiento_pendiente'', v_next_vence,';
+  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró respuesta crédito de renovación'; END IF;
+  v_def := replace(v_def,v_old,v_new);
+  v_def := replace(v_def,'Suscripción renovada a crédito exitosamente por 30 días. Deuda registrada a 7 días.','Solicitud de renovación a crédito recibida. Espera autorización administrativa.');
+
+  -- La renovación bancaria ya crea una orden pendiente; el admin autoriza después de verificar.
+  IF position('''estado'', ''pendiente''' in v_def)=0 THEN RAISE EXCEPTION 'Se perdió el estado pendiente de renovación bancaria'; END IF;
+  IF position('''estado'', ''entregado''' in v_def)>0 THEN RAISE EXCEPTION 'Renovar todavía puede devolver estado entregado'; END IF;
+  IF position('update profiles_inventory set' in v_def)>0 THEN RAISE EXCEPTION 'Renovar todavía activa el perfil antes de autorizar'; END IF;
   EXECUTE v_def;
 
   -- Binance: conciliar y registrar pago, pero no entregar ni devolver secretos.
