@@ -96,6 +96,12 @@ BEGIN
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró actualización de perfil en renovación'; END IF;
   v_def := replace(v_def,v_old,'    -- La vigencia del perfil no cambia hasta la autorización administrativa.');
 
+  -- No cerrar la orden vigente mientras la renovación aún no está autorizada.
+  -- _deliver cerrará las órdenes anteriores únicamente cuando se apruebe la nueva.
+  v_old := E'  update orders\n  set estado = ''vencido'',\n      no_renueva = false\n  where profile_id = p_profile_id\n    and estado in (''entregado'', ''pagado'', ''pendiente'');';
+  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró cierre anticipado de órdenes en renovación'; END IF;
+  v_def := replace(v_def,v_old,'  -- Las órdenes anteriores se conservan hasta la autorización de la renovación.');
+
   -- Orden Zeny pendiente, sin fechas de activación ni factura anticipada.
   v_old := E'      ''entregado'',\n      ''[RENOVACIÓN ZENY] '' || v_srv_nom || '' - '' || coalesce(v_cli_nom, ''Cliente'') || '' (Mismas Credenciales)'',\n      v_next_vence,\n      v_next_vence,\n      now()\n    ) returning id into v_order_id;';
   v_new := E'      ''pendiente'',\n      ''[RENOVACIÓN ZENY] '' || v_srv_nom || '' - '' || coalesce(v_cli_nom, ''Cliente'') || '' (Mismas Credenciales)'',\n      NULL,\n      NULL,\n      NULL\n    ) returning id into v_order_id;\n\n    UPDATE public.zeny_ledger SET order_id = v_order_id WHERE id = v_ledger_id;';
