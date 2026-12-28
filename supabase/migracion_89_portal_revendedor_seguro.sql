@@ -3,6 +3,25 @@
 -- Mantiene el RPC anterior intacto; la tienda pasa a consumir esta versión segura.
 -- =============================================================================
 
+-- Algunos registros históricos pueden contener cifrados antiguos o dañados.
+-- Un registro inválido no debe tumbar todo el portal ni exponer el ciphertext.
+CREATE OR REPLACE FUNCTION public._try_dec_text(p_value text)
+RETURNS text
+LANGUAGE plpgsql
+SET search_path TO 'public', 'extensions'
+AS $function$
+BEGIN
+  IF p_value IS NULL THEN RETURN NULL; END IF;
+  IF p_value NOT LIKE 'enc:%' THEN RETURN p_value; END IF;
+  BEGIN
+    RETURN public.dec_text(p_value);
+  EXCEPTION WHEN OTHERS THEN
+    RETURN NULL;
+  END;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public._try_dec_text(text) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.my_reseller_clients_v2()
 RETURNS TABLE(
   profile_id uuid,
@@ -53,9 +72,9 @@ BEGIN
     coalesce(p.nombre, m.plataforma),
     m.plataforma,
     pi.nombre_perfil,
-    CASE WHEN pi.pin LIKE 'enc:%' THEN public.dec_text(pi.pin) ELSE pi.pin END,
+    public._try_dec_text(pi.pin),
     m.correo,
-    CASE WHEN m.clave LIKE 'enc:%' THEN public.dec_text(m.clave) ELSE m.clave END,
+    public._try_dec_text(m.clave),
     pi.vence,
     pi.estado,
     coalesce(pi.no_renueva, false),
