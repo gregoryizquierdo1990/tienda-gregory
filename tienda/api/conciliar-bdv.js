@@ -76,7 +76,7 @@ async function sendPaymentVerifiedNotice(result, monto, banco, cleanRef, cleanTe
     '📱 <b>Teléfono origen:</b> <code>' + phone + '</code>',
     '⏰ <b>Fecha/hora:</b> ' + when,
     '⏳ El pago quedó conciliado. No se entregaron credenciales; requiere autorización manual desde el panel.'
-  ].join('\\n');
+  ].join('\n');
   await notifyGregoryTelegram(msg);
 }
 
