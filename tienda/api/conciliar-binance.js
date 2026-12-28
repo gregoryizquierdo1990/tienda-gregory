@@ -66,7 +66,7 @@ async function sendBinancePaymentNotice(result) {
     '🔗 <b>Transacción:</b> <code>' + tx + '</code>',
     '👛 <b>Pagador:</b> ' + payer,
     '⏳ El pago quedó conciliado. No se entregaron credenciales; requiere autorización manual desde el panel.'
-  ].join('\\n');
+  ].join('\n');
   await notifyGregoryTelegram(msg);
 }
 
