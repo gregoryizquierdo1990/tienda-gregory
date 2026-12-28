@@ -2239,7 +2239,7 @@ async function openResellerClientDossier(profId) {
   let rc = (S.resellerClientsList || []).find(x => x.profile_id === profId);
   if (!rc) {
     try {
-      const { data } = await sb.rpc('my_reseller_clients');
+      const { data } = await sb.rpc('my_reseller_clients_v2');
       if (data) {
         S.resellerClientsList = data;
         rc = data.find(x => x.profile_id === profId);
@@ -5282,7 +5282,7 @@ async function buyDlg(id){
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              type: 'despacho_automatico_zeny',
+              type: 'pago_zeny_pendiente_autorizacion',
               data: {
                 operacion: payPlan === 'cuotas' ? 'Compra en Cuotas (Inicial Zeny)' : 'Nueva Compra Catálogo (Pago Completo Zeny)',
                 producto: p?.nombre || 'Suscripción Digital',
@@ -5302,7 +5302,7 @@ async function buyDlg(id){
 
           checkoutDlg.close();
           await loadPublic();
-          toast(payPlan === 'cuotas' ? 'Inicial enviada. Tus cuotas quedaron agendadas en tu portal.' : '⚡ ¡Servicio activado al instante! Tus credenciales ya están disponibles en tu portal.');
+          toast(payPlan === 'cuotas' ? 'Inicial enviada. Tus cuotas quedaron agendadas en tu portal; la entrega espera autorización del administrador.' : 'Pago Zeny registrado. Tu servicio quedó reservado y pendiente de autorización del administrador.');
           portal();
         };
       }
@@ -5346,7 +5346,7 @@ async function buyDlg(id){
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              type: 'despacho_automatico_zeny',
+              type: 'pago_zeny_pendiente_autorizacion',
               data: {
                 operacion: payPlan === 'cuotas' ? 'Compra con Tarjeta Zeny (Inicial Cuota 1)' : 'Nueva Compra con Tarjeta Zeny (Pago Completo)',
                 producto: p?.nombre || 'Suscripción Digital',
@@ -5366,7 +5366,7 @@ async function buyDlg(id){
 
           checkoutDlg.close();
           await loadPublic();
-          toast(payPlan === 'cuotas' ? 'Inicial procesada con Tarjeta Zeny. Cuota 2 agendada.' : '⚡ ¡Servicio activado al instante con tu Tarjeta Zeny! Credenciales listas en tu portal.');
+          toast(payPlan === 'cuotas' ? 'Inicial procesada con Tarjeta Zeny. Cuota 2 agendada; la entrega espera autorización.' : 'Pago con Tarjeta Zeny registrado. El servicio quedó reservado y pendiente de autorización del administrador.');
           portal();
         };
       }
@@ -5767,9 +5767,9 @@ async function buyDlg(id){
       checkoutDlg.close();
       await loadPublic();
       if (autoConciliado) {
-        toast('⚡ ¡Pago verificado con éxito! Tu suscripción se ha liberado y activado de inmediato en tu portal.');
+        toast('Pago verificado correctamente. El pedido continúa pendiente de autorización manual para entregar las credenciales.');
       } else if (isAutoMethod || isAutoBinance) {
-        toast(`⚡ Pedido registrado. Reservamos tu servicio por ${S.settings.reserva?.minutos||60} min. En cuanto se confirme tu transferencia, se liberará automáticamente.`);
+        toast(`⚡ Pedido registrado. Reservamos tu servicio por ${S.settings.reserva?.minutos||60} min. Tras verificar el pago, el administrador autorizará la entrega.`);
       } else {
         toast(payPlan === 'cuotas' ? 'Pago de inicial enviado. Tus cuotas quedaron agendadas con éxito en tu portal.' : `Pedido enviado con éxito. Reservamos tu servicio por ${S.settings.reserva?.minutos||60} minutos.`);
       }
@@ -7572,7 +7572,7 @@ async function portal(){
       q(() => sb.from('installments').select('*, orders(products(nombre))').or(`reseller_id.eq.${S.user.id},customer_id.eq.${S.user.id}`).order('fecha_vencimiento',{ascending:true})),
       q(() => sb.from('my_zeny_cards').select('*').eq('customer_id',S.user.id).maybeSingle().then(r => r.error ? sb.from('zeny_cards').select('*').eq('customer_id',S.user.id).maybeSingle() : r)),
       q(() => sb.from('mesa_cambio_operaciones').select('*').eq('customer_id',S.user.id).order('created_at',{ascending:false})),
-      q(() => isReseller ? sb.rpc('my_reseller_clients') : Promise.resolve({ data: [] })),
+      q(() => isReseller ? sb.rpc('my_reseller_clients_v2') : Promise.resolve({ data: [] })),
       q(() => isReseller ? sb.from('partner_commissions').select('*').eq('vendedor_id', S.user.id).order('created_at',{ascending:false}) : Promise.resolve({ data: [] })),
       q(() => isReseller ? sb.rpc('my_reseller_debts') : Promise.resolve({ data: [] }))
     ]);
@@ -7829,6 +7829,7 @@ async function portal(){
                 <tr>
                   <th>Cliente / WhatsApp</th>
                   <th>Servicio</th>
+                  <th>Fecha de compra</th>
                   <th>Perfil / PIN</th>
                   <th>Correo & Clave</th>
                   <th>Vencimiento</th>
@@ -7905,6 +7906,9 @@ async function portal(){
                       <td>
                         <b>${esc(rc.servicio || rc.plataforma)}</b>
                         <div class="mut" style="font-size:.72rem">${esc(rc.plataforma || '')}</div>
+                      </td>
+                      <td>
+                        <b>${rc.fecha_compra ? esc(formatearFecha(rc.fecha_compra)) : '—'}</b>
                       </td>
                       <td>
                         <div><b>${esc(rc.nombre_perfil || '—')}</b></div>
@@ -13407,7 +13411,7 @@ async function checkVenc(){
     if(n>prev){ localStorage.setItem(k,n); notify('venc',`Vencen hoy: ${a} servicio(s) de clientes y ${b} cuenta(s) madre`); } else badge();
   } else if(S.me?.es_revendedor && S.user){
     try {
-      const { data: list } = await sb.rpc('my_reseller_clients');
+      const { data: list } = await sb.rpc('my_reseller_clients_v2');
       if(list && Array.isArray(list)){
         const expToday = list.filter(r => r.vence === d && r.estado === 'vendido');
         const count = expToday.length;
