@@ -91,7 +91,7 @@ BEGIN
     FROM public.orders o
     WHERE o.profile_id = pi.id
       AND o.estado IN ('entregado', 'pagado')
-      AND o.vendedor_id = v_user_id
+      AND (o.vendedor_id = v_user_id OR (o.customer_id = pi.assigned_customer_id AND c.vendedor_id = v_user_id))
     ORDER BY o.created_at DESC
     LIMIT 1
   ) last_order ON true
@@ -101,7 +101,7 @@ BEGIN
     FROM public.orders o
     WHERE o.profile_id = pi.id
       AND o.estado = 'pendiente'
-      AND o.vendedor_id = v_user_id
+      AND (o.vendedor_id = v_user_id OR (o.customer_id = pi.assigned_customer_id AND c.vendedor_id = v_user_id))
     ORDER BY o.created_at DESC
     LIMIT 1
   ) pending_order ON true
