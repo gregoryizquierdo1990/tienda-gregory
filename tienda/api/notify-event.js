@@ -323,8 +323,9 @@ ${perfil ? `👤 <b>Perfil:</b> <code>${perfil}</code>\n` : ''}${pin ? `🔒 <b>
       break;
     }
 
-    // Pago Zeny registrado: nunca informar despacho ni incluir credenciales antes de la autorización.
-    case 'pago_zeny_pendiente_autorizacion': {
+    // Pago Zeny registrado: solo aviso administrativo, sin credenciales ni entrega automática.
+    case 'pago_zeny_pendiente_autorizacion':
+    case 'despacho_automatico_zeny': {
       const operacion = escHtml(data.operacion || 'Compra con Zeny');
       const prod = escHtml(data.producto || data.servicio || 'Servicio Digital');
       const nom = escHtml(data.cliente || data.nombre || 'Cliente');
@@ -408,18 +409,18 @@ ${notas ? `📝 <b>Notas:</b> ${notas}\n` : ''}━━━━━━━━━━━
  + usd + ' USD.';
       htmlMsg = `💳 <b>PAGO ZENY REGISTRADO — PENDIENTE DE AUTORIZACIÓN</b>
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏷️ <b>Operación:</b> ${operacion}
 🆔 <b>Pedido:</b> <code>#${ordId}</code>
 👤 <b>Cliente:</b> ${nom}
 📺 <b>Servicio:</b> ${prod}
-💵 <b>Monto retenido:</b> ${usd} USD
+💵 <b>Monto:</b> ${usd} USD
 ⏳ El saldo quedó reservado. No se entregaron credenciales. Verifica el pedido y autoriza la entrega desde el panel administrativo.
 👉 <a href="${siteUrl}/#admin">Abrir Panel Admin</a>`;
       break;
     }
 
-    // Solicitud de renovación: informar al administrador sin anunciar activación ni incluir credenciales.
+    // Renovaciones por cualquier método quedan pendientes hasta revisión y autorización.
     case 'renovacion_pendiente_autorizacion': {
-      const operacion = escHtml(data.operacion || 'Solicitud de renovación');
       const prod = escHtml(data.producto || data.servicio || 'Servicio Digital');
       const nom = escHtml(data.cliente || 'Cliente');
       const metodo = escHtml(data.metodo || 'No indicado');
@@ -517,8 +518,7 @@ ${notas ? `📝 <b>Notas:</b> ${notas}\n` : ''}━━━━━━━━━━━
       break;
     }
 
-    // 14. DESPACHO AUTOMÁTICO CON BILLETERA ZENY (SIN CONCILIACIÓN MANUAL)
-    case 'despacho_automatico_zeny': {
+
       const operacion = escHtml(data.operacion || data.tipo_operacion || 'Compra Instantánea');
       const prod = escHtml(data.producto || data.servicio || 'Suscripción Digital');
       const nom = escHtml(data.cliente || data.nombre || 'Cliente');
