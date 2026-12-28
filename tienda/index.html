@@ -3026,7 +3026,10 @@ async function init(){
     const _pubCh = sb.channel('pub'); window._pubCh = _pubCh;
     _pubCh.on('postgres_changes',{event:'*',schema:'public',table:'products'},()=>loadPublic().then(()=>S.view==='home'&&home()))
     .on('postgres_changes',{event:'*',schema:'public',table:'exchange_rates'},loadPublic)
-    .on('postgres_changes',{event:'*',schema:'public',table:'settings'},loadPublic)
+    .on('postgres_changes',{event:'*',schema:'public',table:'settings'},()=>loadPublic().then(()=>{
+      if(typeof isMaintenanceActive==='function' && isMaintenanceActive()) renderMaintenanceView();
+      else if(S.view==='maintenance') home();
+    }))
     .on('postgres_changes',{event:'*',schema:'public',table:'banners'},()=>loadPublic().then(()=>S.view==='home'&&home())).subscribe();
   }
 }
@@ -3471,6 +3474,37 @@ function openResellerPvpModal(){
     }
   };
 }
+function comboHasStock(p){
+  if((S.stock[p.id] || 0) > 0) return true;
+  const rawName = (p.nombre || '').toLowerCase();
+  const parenMatch = rawName.match(/\(([^)]+)\)/);
+  const inner = parenMatch ? parenMatch[1] : rawName.replace(/combo\s*\d*/gi, '');
+  const tokens = inner.split(/\+/).map(t => t.trim()).filter(Boolean);
+  if(tokens.length === 0) return false;
+
+  const availScreens = (S.products || []).filter(prod =>
+    prod.activo !== false &&
+    prod.tipo === 'pantalla' &&
+    (S.stock[prod.id] || 0) > 0
+  );
+
+  return tokens.every(tok => {
+    if(tok.includes('netflix')){
+      return availScreens.some(prod => {
+        const n = (prod.nombre || '').toLowerCase();
+        return n.includes('netflix') && !n.includes('extra');
+      });
+    }
+    if(tok.includes('telelatino')){
+      return availScreens.some(prod => {
+        const n = (prod.nombre || '').toLowerCase();
+        return n.includes('telelatino') || n.includes('teleltino');
+      });
+    }
+    return availScreens.some(prod => (prod.nombre || '').toLowerCase().includes(tok));
+  });
+}
+
 function productCard(p){
   const realIsReseller = S.me?.es_revendedor === true;
   const isReseller = realIsReseller && !S.modoCliente;
@@ -3501,10 +3535,13 @@ function productCard(p){
   const hasCuotas = !isSoloBinance && p.permite_cuotas === true;
   const brand = getBrandInfo(p.nombre);
 
-  const out=!(S.stock[p.id]>0||p.tipo==='servicio'||p.tipo==='gaming'||p.tipo==='recarga_telefonica'), bs=(!isSoloBinance && S.cur==='USD'&&S.rate)?`<div class="sub">≈ Bs. ${(effectivePrice*S.rate).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>`:(isSoloBinance ? `<div class="sub" style="color:#f0b90b;font-weight:700">Pago único en Binance USDT</div>` : '');
-  
   const isCombo = (p.nombre || '').toLowerCase().includes('combo');
   const isServicio = p.tipo === 'servicio' && !isCombo;
+
+  const out = isCombo
+    ? !comboHasStock(p)
+    : !(S.stock[p.id]>0||p.tipo==='servicio'||p.tipo==='gaming'||p.tipo==='recarga_telefonica');
+  const bs=(!isSoloBinance && S.cur==='USD'&&S.rate)?`<div class="sub">≈ Bs. ${(effectivePrice*S.rate).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>`:(isSoloBinance ? `<div class="sub" style="color:#f0b90b;font-weight:700">Pago único en Binance USDT</div>` : '');
 
   const imgHtml = p.imagen_url
     ? `<img src="${esc(p.imagen_url)}" alt="${esc(p.nombre)}" loading="lazy" decoding="async">`
@@ -3897,7 +3934,44 @@ async function updateAdminLiveStockBox(){
 }
 window.updateAdminLiveStockBox = updateAdminLiveStockBox;
 
+function isMaintenanceActive(){
+  const m = S.settings?.maintenance_mode;
+  const enabled = Boolean(m === true || m === 'true' || m?.enabled === true);
+  if(!enabled) return false;
+  const wantAdmin = S.isAdmin
+    || sessionStorage.getItem('oauth_dest') === 'admin'
+    || location.hash.startsWith('#admin')
+    || new URLSearchParams(location.search).get('app') === 'admin';
+  return !wantAdmin;
+}
+
+function renderMaintenanceView(){
+  document.body.classList.remove('is-admin');
+  S.view = 'maintenance';
+  try { if(facetDlg && facetDlg.open) facetDlg.close(); } catch(e){}
+  try { if(checkoutDlg && checkoutDlg.open) checkoutDlg.close(); } catch(e){}
+  const msg = S.settings?.maintenance_mode?.message || 'Estamos realizando mejoras y actualizaciones en nuestra plataforma. Volvemos muy pronto.';
+  const tel = (S.settings.negocio?.telefono || '584242809333').replace(/\D/g, '');
+  const waUrl = `https://wa.me/${tel}?text=${encodeURIComponent('Hola! Veo la tienda en mantenimiento y necesito asistencia urgente.')}`;
+  app.innerHTML = `
+    <div style="min-height:76vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center">
+      <div style="max-width:520px;width:100%;background:rgba(13,29,54,.92);border:1.5px solid rgba(250,204,21,.45);border-radius:24px;padding:38px 26px;box-shadow:0 24px 64px rgba(0,0,0,.65)">
+        <div style="font-size:3.6rem;margin-bottom:12px">🛠️</div>
+        <h2 style="margin:0 0 10px;color:#fde047;font-size:1.55rem">Tienda en Mantenimiento</h2>
+        <p style="color:#cbd5e1;font-size:.95rem;line-height:1.55;margin:0 0 22px">${esc(msg)}</p>
+        <div style="background:rgba(3,8,18,.75);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:12px;font-size:.8rem;color:#94a3b8;margin-bottom:22px">
+          El acceso para <b>clientes y revendedores</b> está temporalmente pausado mientras culminamos los ajustes.
+        </div>
+        <a href="${waUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:12px;background:#25D366;color:#fff;text-decoration:none;font-weight:800;font-size:.88rem">
+          📲 Contactar Soporte por WhatsApp
+        </a>
+      </div>
+    </div>
+  `;
+}
+
 function home(){
+  if(isMaintenanceActive()) return renderMaintenanceView();
   document.body.classList.remove('is-admin');
   S.view='home';
   const tel = (S.settings.negocio?.telefono||'').replace(/\D/g,'');
@@ -7471,6 +7545,7 @@ async function portal(){
     history.replaceState(null, '', location.pathname + '#admin');
     return admin('finanzas');
   }
+  if(isMaintenanceActive()) return renderMaintenanceView();
   if(S.me?.debe_cambiar_password === true && S.me?.es_revendedor && !S.isAdmin) return forceChangePasswordDlg();
   document.body.classList.remove('is-admin');
   S.view='portal';
@@ -10819,19 +10894,43 @@ async function admin(t, opts = {}){
   if(!mainContent) return;
 
   const curMode = S.adminViewMode || localStorage.getItem('gi_admin_mode') || 'operaciones';
+  const isMaintOn = Boolean(S.settings?.maintenance_mode === true || S.settings?.maintenance_mode === 'true' || S.settings?.maintenance_mode?.enabled === true);
   const modeToggleHtml = `
-    <div class="admin-mode-switch" style="display:inline-flex;align-items:center;background:rgba(3,8,18,.8);padding:3px;border-radius:10px;border:1px solid rgba(255,255,255,.12);gap:3px;margin-left:8px">
+    <div class="admin-mode-switch" style="display:inline-flex;align-items:center;background:rgba(3,8,18,.8);padding:3px;border-radius:10px;border:1px solid rgba(255,255,255,.12);gap:3px;margin-left:8px;flex-wrap:wrap">
       <button id="headBtnOps" type="button" style="padding:4px 8px;font-size:.72rem;font-weight:700;border-radius:7px;border:none;background:${curMode==='operaciones'?'linear-gradient(135deg,rgba(0,245,160,.25),rgba(0,212,255,.25))':'transparent'};color:${curMode==='operaciones'?'#00f5a0':'var(--mut)'};cursor:pointer;display:inline-flex;align-items:center;gap:4px">🛠️ Operaciones</button>
       <button id="headBtnFin" type="button" style="padding:4px 8px;font-size:.72rem;font-weight:700;border-radius:7px;border:none;background:${curMode==='finanzas'?'linear-gradient(135deg,rgba(253,224,71,.25),rgba(245,158,11,.25))':'transparent'};color:${curMode==='finanzas'?'#fde047':'var(--mut)'};cursor:pointer;display:inline-flex;align-items:center;gap:4px">📊 Finanzas</button>
       <button id="headBtnSys" type="button" style="padding:4px 8px;font-size:.72rem;font-weight:700;border-radius:7px;border:none;background:${curMode==='sistema'?'linear-gradient(135deg,rgba(56,189,248,.25),rgba(168,85,247,.25))':'transparent'};color:${curMode==='sistema'?'#38bdf8':'var(--mut)'};cursor:pointer;display:inline-flex;align-items:center;gap:4px">⚙️ Sistema</button>
+      <button id="btnToggleMaintenance" type="button" style="padding:4px 9px;font-size:.72rem;font-weight:800;border-radius:7px;border:1px solid ${isMaintOn?'#ef4444':'rgba(250,204,21,.35)'};background:${isMaintOn?'rgba(239,68,68,.25)':'rgba(250,204,21,.1)'};color:${isMaintOn?'#fca5a5':'#fde047'};cursor:pointer;display:inline-flex;align-items:center;gap:4px" title="Activar o desactivar Modo Mantenimiento en vivo para clientes y revendedores">
+        ${isMaintOn ? '🔴 Mantenimiento: ON' : '🛠️ Mantenimiento: OFF'}
+      </button>
     </div>
   `;
 
   const wireHeadToggles = () => {
-    const hOps = $('#headBtnOps'), hFin = $('#headBtnFin'), hSys = $('#headBtnSys');
+    const hOps = $('#headBtnOps'), hFin = $('#headBtnFin'), hSys = $('#headBtnSys'), bMaint = $('#btnToggleMaintenance');
     if(hOps) hOps.onclick = () => window.switchAdminMode?.('operaciones');
     if(hFin) hFin.onclick = () => window.switchAdminMode?.('finanzas');
     if(hSys) hSys.onclick = () => window.switchAdminMode?.('sistema');
+    if(bMaint) bMaint.onclick = async () => {
+      const curOn = Boolean(S.settings?.maintenance_mode?.enabled === true || S.settings?.maintenance_mode === true);
+      const nextOn = !curOn;
+      const curMsg = S.settings?.maintenance_mode?.message || 'Estamos realizando mejoras y actualizaciones en nuestra plataforma. Volvemos muy pronto.';
+      if(!confirm(nextOn
+        ? '¿Activar MODO MANTENIMIENTO ahora?\n\n• Clientes y revendedores verán el aviso "Tienda en Mantenimiento".\n• Tú seguirás operando normalmente en el Panel Admin.'
+        : '¿Desactivar el Modo Mantenimiento y reabrir la tienda al público?')) return;
+      bMaint.disabled = true;
+      try {
+        const newVal = { enabled: nextOn, message: curMsg };
+        const { error } = await sb.from('settings').upsert({ key: 'maintenance_mode', value: newVal });
+        if(error) throw error;
+        S.settings.maintenance_mode = newVal;
+        toast(nextOn ? '🔴 Modo Mantenimiento ACTIVADO en vivo para clientes y revendedores.' : '🟢 Tienda REABIERTA al público.');
+        admin(S.t, { forceRefresh: false });
+      } catch(err){
+        toast('Error actualizando mantenimiento: ' + (err.message || err));
+        bMaint.disabled = false;
+      }
+    };
   };
 
   // 1. GESTOR DE PANELES PERSISTENTES (KEEP-ALIVE EN DOM PARA CAMBIO INSTANTÁNEO 0ms)
