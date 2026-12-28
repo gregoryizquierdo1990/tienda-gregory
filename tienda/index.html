@@ -4595,7 +4595,7 @@ async function buyDlg(id){
 
     if(btn){
       btn.disabled = true;
-      btn.textContent = '⏳ Procesando compra a crédito...';
+      btn.textContent = '⏳ Registrando solicitud de crédito...';
     }
 
     try {
@@ -4643,7 +4643,7 @@ async function buyDlg(id){
 
       checkoutDlg.close();
       await loadPublic();
-      toast('⚡ ¡Servicio activado a crédito! Credenciales listas en tu portal y registradas en tus Cuentas por Pagar (7 días).');
+      toast('Solicitud de crédito recibida. El perfil quedó reservado y está pendiente de autorización del administrador. Recibirás las credenciales cuando se apruebe la entrega.');
       portal();
     } catch(err){
       if(btn){
