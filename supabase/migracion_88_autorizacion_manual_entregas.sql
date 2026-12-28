@@ -6,7 +6,7 @@
 BEGIN;
 
 DO $migration$
-DECLARE v_def text; v_old text; v_new text; v_sig text;
+DECLARE v_def text; v_old text; v_new text; v_sig text; v_start integer; v_end integer;
 BEGIN
   -- Barrera central: solo una sesión administrativa autenticada puede entregar.
   SELECT pg_get_functiondef('public._deliver(uuid)'::regprocedure) INTO v_def;
@@ -82,10 +82,15 @@ BEGIN
 
   -- Renovar solo perfiles vinculados al usuario por UUID; nunca por coincidencia de nombres.
   SELECT pg_get_functiondef('public.renovar_suscripcion_perfil(uuid,text,uuid,text)'::regprocedure) INTO v_def;
-  v_old := E'  if not v_is_adm and not (\n    v_prof.vendedor_id = v_user_id\n    or v_prof.assigned_customer_id = v_user_id\n    or exists (select 1 from orders o where o.profile_id = p_profile_id and (o.customer_id = v_user_id or o.vendedor_id = v_user_id))\n    or exists (select 1 from customers c where c.id = v_prof.assigned_customer_id and c.vendedor_id = v_user_id)\n    or (v_prof.vendedor is not null and v_seller_name is not null and lower(trim(v_prof.vendedor)) = lower(trim(v_seller_name)))\n    or exists (select 1 from customers cust where cust.id = v_user_id and (\n         lower(trim(coalesce(v_prof.vendedor, ''''))) in (lower(trim(coalesce(cust.nombre, ''''))), lower(trim(coalesce(cust.codigo_identificacion, ''''))))\n         or (coalesce(cust.codigo_identificacion, '''') = ''RVD:1001'' and lower(coalesce(v_prof.vendedor, '''')) like ''%pablo%'')\n       ))\n  ) then';
+  v_start := position('  if not v_is_adm and not (' in v_def);
+  IF v_start = 0 THEN RAISE EXCEPTION 'No se encontró guardia de propiedad en renovación'; END IF;
+  v_end := position(E'  ) then' in substring(v_def from v_start));
+  IF v_end = 0 THEN RAISE EXCEPTION 'No se encontró cierre de guardia de propiedad en renovación'; END IF;
   v_new := E'  if not v_is_adm and not (\n    v_prof.vendedor_id = v_user_id\n    or v_prof.assigned_customer_id = v_user_id\n    or exists (select 1 from orders o where o.profile_id = p_profile_id and o.vendedor_id = v_user_id)\n    or exists (select 1 from customers c where c.id = v_prof.assigned_customer_id and c.vendedor_id = v_user_id)\n  ) then';
-  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'No se encontró autorización por nombre en renovar_suscripcion_perfil'; END IF;
-  v_def := replace(v_def,v_old,v_new);
+  v_def := substring(v_def from 1 for v_start - 1)
+        || v_new
+        || substring(v_def from v_start + v_end + length(E'  ) then'));
+  EXECUTE v_def;
 
   -- Renovaciones: Zeny y crédito también esperan autorización manual.
   SELECT pg_get_functiondef('public.renovar_suscripcion_perfil(uuid,text,uuid,text)'::regprocedure) INTO v_def;
