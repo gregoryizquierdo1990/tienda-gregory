@@ -9,22 +9,22 @@ const notify = read('tienda/api/notify-event.js');
 const migration88 = read('supabase/migracion_88_autorizacion_manual_entregas.sql');
 const migration89 = read('supabase/migracion_89_portal_revendedor_seguro.sql');
 
-const inlineScripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-  .filter((match) => !/\\bsrc\\s*=/.test(match[1]))
+const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  .filter((match) => !/\bsrc\s*=/.test(match[1]))
   .map((match) => match[2])
   .filter((source) => source.trim());
 
 assert.ok(inlineScripts.length > 0, 'index.html debe contener scripts inline');
-inlineScripts.forEach((source, index) => new vm.Script(source, { filename: `index.inline.${index + 1}.js` }));
+inlineScripts.forEach((source, index) => new vm.Script(source, { filename: 'index.inline.' + (index + 1) + '.js' }));
 
-assert.match(migration88, /IF NOT public\\.is_admin\\(\\)/, '_deliver debe exigir administrador');
+assert.match(migration88, /IF NOT public\.is_admin\(\)/, '_deliver debe exigir administrador');
 assert.match(migration88, /renovar_suscripcion_perfil/, 'La migración debe proteger las renovaciones');
 assert.match(migration88, /pendiente_autorizacion/, 'Las renovaciones deben esperar autorización');
 assert.match(migration88, /order_id <> p_order/, 'La aprobación de crédito no debe contar dos veces la reserva');
 assert.match(migration88, /estado = ''reservado''/, 'Cancelar una renovación no debe liberar perfiles ya vendidos');
 
 assert.match(migration89, /my_reseller_clients_v2/, 'Debe existir el RPC seguro del portal');
-assert.match(migration89, /REVOKE ALL ON FUNCTION public\\.my_reseller_clients\\(\\) FROM PUBLIC, anon, authenticated/, 'Debe revocarse el RPC histórico inseguro');
+assert.match(migration89, /REVOKE ALL ON FUNCTION public\.my_reseller_clients\(\) FROM PUBLIC, anon, authenticated/, 'Debe revocarse el RPC histórico inseguro');
 
 assert.match(html, /my_reseller_clients_v2/);
 assert.match(html, /fecha_compra/);
