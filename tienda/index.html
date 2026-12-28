@@ -7908,7 +7908,7 @@ async function portal(){
                         <div class="mut" style="font-size:.72rem">${esc(rc.plataforma || '')}</div>
                       </td>
                       <td>
-                        <b>${rc.fecha_compra ? esc(formatearFecha(rc.fecha_compra)) : '—'}</b>
+                        <b>${rc.fecha_compra ? esc(new Date(rc.fecha_compra).toLocaleDateString('es-VE', { timeZone: 'America/Caracas' })) : '—'}</b>
                       </td>
                       <td>
                         <div><b>${esc(rc.nombre_perfil || '—')}</b></div>
